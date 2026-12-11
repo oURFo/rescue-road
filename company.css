@@ -1,0 +1,8 @@
+.company-scorecard{margin:9px 0 12px;padding:9px;border:1px solid var(--hud-border);border-radius:6px;background:#0f2332a0}
+.company-scorecard h3{font-size:15px;color:var(--hud-accent);margin-bottom:4px}
+.company-order-line{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:14px}
+.company-scorecard p{font-size:13px;color:#cad9e8;margin:5px 0}
+.company-scorecard p.yellow{color:#ffd990}
+.company-scorecard .meter{margin:5px 0}
+.company-required{color:#ffda98}
+[data-view="dispatch"] .row:has(.company-required){border-color:#b88e527d}

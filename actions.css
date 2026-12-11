@@ -1,0 +1,10 @@
+.move-progress{padding:5px 3px}
+.move-progress .playback-track{height:5px}
+.move-cost{margin-top:6px;font-size:14px;color:#d9e3f0}
+.move-cost b{color:var(--hud-accent)}
+.move-receipt{display:block;padding:8px 10px;margin:7px 0 11px;border-left:3px solid var(--hud-accent);border-radius:5px;background:#101b28a0;animation:bulletin-enter 220ms ease-out}
+.move-receipt strong{color:var(--hud-accent);font-size:14px}
+.move-receipt p{font-size:13px;color:#d6e4ef}
+.training-fees{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0}
+.training-fees span{display:inline-block;background:#111c2b;border:1px solid #657f963f;border-radius:5px;padding:3px 6px;font-size:13px}
+@media(prefers-reduced-motion:reduce){.move-receipt{animation:none}}
