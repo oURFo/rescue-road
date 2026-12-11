@@ -80,7 +80,7 @@ function dutyOutcome(scores) {
 }
 function startDuty(id) {
   const c=CASES[id];
-  if (!c||!available()||!duties().includes(id)||state.cert<dutyRequirement(c)||
+  if (!c||!state.cert||!available()||!duties().includes(id)||state.cert<dutyRequirement(c)||
       state.completed.some(([week,caseId])=>week===state.week&&caseId===id)) return;
   const bag=dutyBag(c);
   if (bag>=0&&!state.stock[bag]&&canRefill(bag)) {
@@ -90,20 +90,21 @@ function startDuty(id) {
   const partner=selectedPartner();
   consume();
   state.active={kind:'mission',id,stage:0,partner:partner?.id??-1};
-  teach(0);
   openPlayback();
 }
 function partTimeView() {
   if (state.active) return dispatch();
   view('job','622 便利商店打工','<figure class="playback-visual"><img src="'+sceneUrl('scenes/store-0.webp')+'" alt="傍晚的 622 便利商店"></figure>'+
-    '<p>整理貨架、支援結帳，再交班領薪。打工不限證照與職務。</p>'+
+    '<p>'+(!state.cert?'取得 EMT-1 前，救護派遣尚未開放。可在便利商店領取薪資。':'整理貨架、支援結帳，再交班領薪。')+'</p>'+
     row('固定薪資',money(JOB_WAGE)+' · 行動力 1 點 · 精力 '+JOB_ENERGY+' 點')+
-    '<div class="action-line">'+button('開始打工','start-job','',!available()||Boolean(tutorial),'primary')+openButton('查看派遣','dispatch')+'</div>');
+    '<div class="action-line">'+button('開始打工','start-job','',!available()||Boolean(tutorial&&tutorial.step!==0),'primary')+
+    (state.cert?openButton('查看派遣','dispatch'):'')+'</div>');
 }
 function startJob() {
-  if (!available()||tutorial) return;
+  if (!available()||tutorial&&tutorial.step!==0) return;
   consume();
   state.active={kind:'job',stage:0,checks:[]};
+  teach(0);
   openPlayback();
 }
 function sceneUrl(path) {
@@ -193,6 +194,7 @@ function finishJob(a) {
   state.active=null;
   consume(0,JOB_ENERGY);
   state.cash+=JOB_WAGE;
+  teach(1);
   log('622 便利商店打工 · 領取 '+money(JOB_WAGE));
   save();
   const stages=JOB_STAGES.map(stage=>stage[0]);

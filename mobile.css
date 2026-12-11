@@ -1,0 +1,59 @@
+.phone-pager{display:none}
+@media(max-width:650px){
+  body[data-screen="game"] dialog:not([data-view="week-bulletin"]){
+    --phone-pane:min(47dvh,calc(100dvh - 148px));
+    inset:auto var(--safe) max(67px,calc(env(safe-area-inset-bottom) + 57px));
+    max-height:var(--phone-pane);
+    width:calc(100vw - 2 * var(--safe));
+  }
+  body[data-screen="game"]:has(dialog[open]) .scene-caption{bottom:calc(min(47dvh,100dvh - 148px) + 78px)}
+  body[data-screen="game"]:has(dialog[open]) .status-hud{visibility:hidden}
+  body[data-screen="game"]:has(dialog[open]) .scene-caption .overline{display:none}
+  .dialog-inner{padding:8px 9px}
+  .dialog-title{margin-bottom:5px}
+  .dialog-title h2{font-size:16px;line-height:1.25}
+  .dialog-title button{min-height:32px;padding:3px 8px}
+  .dialog-inner>p{margin-bottom:5px;font-size:13px}
+  .dialog-inner .row,.dialog-inner .item{padding:6px 8px;gap:5px}
+  .dialog-inner .row{flex-wrap:nowrap}
+  .dialog-inner .row>div{min-width:0}
+  .dialog-inner .row button,.dialog-inner .item button{flex:none;font-size:13px;padding:5px 7px;min-height:32px}
+  .dialog-inner .row p,.dialog-inner .item p{font-size:12px;margin-top:2px}
+  .dialog-inner .row strong,.dialog-inner .item h3{font-size:14px}
+  .dialog-inner .badge,.dialog-inner .difficulty,.dialog-inner .triage{font-size:11px;padding:1px 4px}
+  .dialog-inner :is(.list,.slot-list,.filters){gap:5px;margin:5px 0}
+  .dialog-inner .filters{flex-wrap:nowrap}
+  .dialog-inner .filters :is(select,input){min-width:0}
+  [data-view="people"] .filters :is(select,input){width:50%;flex:1 1 0;padding:5px 6px;min-height:32px;font-size:13px}
+  [data-view="people"] .item .identity{gap:6px;margin-bottom:3px}
+  [data-view="people"] .item .portrait{width:34px;height:34px}
+  [data-view="people"] .item .buttons{margin-top:4px;gap:3px}
+  [data-view="people"] .item .buttons button{font-size:12px;min-height:28px;padding:3px 5px}
+  .dialog-inner select{max-width:100%}
+  .dialog-inner .action-line{gap:5px;margin:5px 0 0}
+  .dialog-inner .action-line button{padding:5px 8px;font-size:13px;min-height:32px}
+  .dialog-inner .commands{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+  .dialog-inner .command{min-height:0;padding:5px 8px;font-size:13px}
+  .tutorial-inline{padding:4px 7px;margin-bottom:5px}
+  .tutorial-inline p{font-size:12px}
+  .company-scorecard{padding:6px;margin:3px 0}
+  .company-scorecard p{font-size:12px;margin:2px 0}
+  .slot-line{padding:5px;grid-template-columns:22px minmax(0,1fr) auto}
+  .slot-player .portrait{width:23px;height:23px}
+  .slot-line button{min-height:32px}
+  .phone-pager{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:5px}
+  .phone-pager button{font-size:13px;padding:5px 8px;min-height:32px}
+  .phone-pager span{font-size:13px;color:var(--muted);white-space:nowrap}
+  .playback-visual{margin-bottom:4px}
+  .playback-detail,.move-cost{font-size:12px}
+  .move-receipt{padding:4px 7px;margin:4px 0}
+  .move-receipt p{font-size:12px}
+}
+@media(max-width:360px){
+  .dock{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+  .dock-date{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+  .dock button,.more summary{font-size:11px;padding-inline:3px;text-align:center}
+  body[data-screen="game"] dialog:not([data-view="week-bulletin"]){bottom:max(82px,calc(env(safe-area-inset-bottom) + 74px))}
+  body[data-screen="game"] dialog[data-view="week-bulletin"]{bottom:82px}
+  body[data-screen="game"]:has(dialog[open]) .scene-caption{bottom:calc(min(47dvh,100dvh - 148px) + 91px)}
+}

@@ -9,7 +9,7 @@ const fresh = () => ({
   stock:[4,0,0],refill:true,equipment:false,squad:[],fleet:0,employees:0,policy:0,
   company:'東灣救護',season:0,streak:0,revenue:0,freelance:0,negative:0,errors:0,deaths:0,
   hospital:0,bind:0,attempt:null,active:null,weeklyBulletin:null,pendingMove:null,companyPlan:null,ending:null,completed:[],result:'',injury:0,
-  logs:[[1,'踏入民間救護圈。可先從派遣板選擇見習勤務。']]
+  logs:[[1,'踏入民間救護圈。取得 EMT-1 前，可在 622 便利商店打工籌措學費。']]
 });
 let state = fresh();
 let notice = 0;
@@ -36,7 +36,7 @@ const meter = (value,danger=false) => '<div class="meter'+(danger?' danger':'')+
 const portrait = id => '<span class="portrait" aria-hidden="true" style="background-position:'+((id%8)*100/7)+'% '+(Math.floor(id/8)*100/8)+'%"></span>';
 const rel = id => state.links[id]||0;
 const level = id => state.skills[id]||0;
-const isWork = () => state.role>0;
+const isWork = () => state.role>0&&state.cert>0;
 const available = () => state.ap>0 && !state.active && !state.weeklyBulletin && !state.pendingMove && state.ending===null;
 const factionName = () => state.faction===4?esc(state.company):FACTIONS[state.faction]?.[0]||'在野';
 const title = () => ['在野'+(state.cert?'救護員':'見習生'),'一般隊員','車組長','分部長','創辦人'][state.role];
@@ -76,7 +76,7 @@ function view(name,heading,content) {
   dialog.setAttribute('aria-label',heading);
   const saveButton=screen==='game'&&!tutorial&&!locked&&name!=='save-slots'&&name!=='save-confirm'?
     button('存檔','drawer-save','',false,'drawer-save'):'';
-  const coach=tutorial&&['dispatch','prepare','mission','report','train','rest','exam'].includes(name)?tutorialNote(true):'';
+  const coach=tutorial&&['job','job-playing','job-report','train','rest','exam'].includes(name)?tutorialNote(true):'';
   $('dialog-inner').innerHTML='<div class="dialog-title"><h2 tabindex="-1">'+heading+'</h2><div>'+saveButton+(locked?'':button('×','close'))+'</div></div>'+coach+content;
   if (!locked) $('dialog-inner').querySelector('[data-action="close"]').ariaLabel='關閉面板';
   if (!dialog.open) {
@@ -87,9 +87,11 @@ function view(name,heading,content) {
     dialog.scrollTop=0;
     $('dialog-inner').querySelector('h2').focus({preventScroll:true});
   }
+  layoutMobilePanel(sameDrawer);
   render();
 }
 function duties() {
+  if (!state.cert) return [];
   const order=currentCompanyOrder();
   const chosen = order&&order.status!=='excused'?[order.id]:[];
   for (let category=0;category<GROUPS.length;category++) {
@@ -108,6 +110,7 @@ function eligiblePartner(npc) {
 }
 function dispatch() {
   if (state.active) return state.active.kind==='exam'?quiz():openPlayback();
+  if (!state.cert) return partTimeView();
   const partners=NPCS.filter(eligiblePartner);
   const picked=state.selectedPartner;
   const options='<label>勤務搭檔 <select id="partner"><option value="-1">派遣站輪值搭檔</option>'+
@@ -132,6 +135,7 @@ function dispatch() {
     (tutorial?'':'<div class="action-line">'+openButton('622 便利商店打工','job')+'</div>'));
 }
 function prepare(id) {
+  if (!state.cert) return partTimeView();
   const c=CASES[id];
   const partner=selectedPartner();
   const bag=dutyBag(c);
@@ -253,13 +257,14 @@ function people(preserve=false) {
   }).join('')||'<p>目前沒有符合的同業。</p>';
   if (preserve) {
     $('npc-list').innerHTML=markup;
+    layoutMobilePanel();
     return;
   }
-  view('people','同業交際','<p class="muted">好感 30 可邀在野搭檔，60 可拜師或邀請加入車組，80 可跨公司招募。</p>'+
-    '<div class="filters"><input id="npc-name" aria-label="搜尋角色" placeholder="搜尋姓名" value="'+esc(npcFilter.name)+'"><select id="npc-faction" aria-label="篩選勢力">'+
+  view('people','同業交際','<div class="filters"><input id="npc-name" aria-label="搜尋角色" placeholder="搜尋姓名" value="'+esc(npcFilter.name)+'"><select id="npc-faction" aria-label="篩選勢力">'+
     [['all','全部勢力'],['-1','在野'],...FACTIONS.map((f,i)=>[String(i),f[0]])].map(([id,label])=>
       '<option value="'+id+'"'+(id===npcFilter.faction?' selected':'')+'>'+label+'</option>').join('')+
-    '</select></div><div class="list" id="npc-list">'+markup+'</div>');
+    '</select></div><div class="list" id="npc-list">'+markup+'</div>'+
+    '<details class="recovery"><summary>好感度門檻</summary><p>好感 30 可邀在野搭檔，60 可拜師或邀請加入車組，80 可跨公司招募。</p></details>');
 }
 function social(value) {
   if (!available()) return;
@@ -354,9 +359,10 @@ function gradeExam(choice) {
   state.active=null;
   log(certificate+' 考選 '+score+' 分 · '+(passed?'通過':'下週可優惠補考'));
   view('exam-result','考選結果','<p class="'+(passed?'good':'danger-text')+'">'+score+' 分 · '+(passed?'取得 '+certificate:'未達及格線')+'</p>'+
-    '<p class="muted">'+(passed?'新證照與對應技能當週生效。':'保留累積進度，下週可使用補考優惠。')+'</p>'+button('回到總覽','close','',false,'primary'));
+    '<p class="muted">'+(passed?(e.step===1?'救護派遣已開放，可開始接案或申請救護公司職務。':'新證照與對應技能當週生效。'):'保留累積進度，下週可使用補考優惠。')+'</p>'+button('回到總覽','close','',false,'primary'));
 }
 function hireOK(id) {
+  if (!state.cert) return false;
   const [tec,cal,,cha]=state.stats;
   return [state.cert>=1&&tec>=45,state.swift>=5||cha>=50,state.rep>=50&&!state.injury,(state.cert>=2||Object.values(state.skills).some(l=>l>=4))&&tec>=70&&cal>=65][id];
 }
@@ -364,8 +370,9 @@ function canFound() { return state.role===0&&state.cert===3&&state.rep>=400&&sta
 function career() {
   const locked=Boolean(state.active)||state.ending!==null;
   let content='<p>'+title()+'　<span class="badge">'+CERT[state.cert]+'</span>　'+factionName()+'</p>'+companyScorecard();
-  if (!isWork()) {
-    content+='<div class="list">'+FACTIONS.map((f,i)=>row(f[0],f[1]+' · '+f[2]+' · 月薪 '+money(f[4])+' 起<br>'+f[3],
+  if (!state.role) {
+    content+=(!state.cert?'<p class="muted">取得 EMT-1 後才可申請救護公司職務。</p>':'')+
+      '<div class="list">'+FACTIONS.map((f,i)=>row(f[0],f[1]+' · '+f[2]+' · 月薪 '+money(f[4])+' 起<br>'+f[3],
       button('投遞履歷','hire',i,locked||!hireOK(i)))).join('')+
       item('創辦民間救護品牌','EMTP · 聲望 400 · 資金 150 萬。',
         button('申請成立公司','found-form','',locked||!canFound()))+'</div>';
@@ -423,7 +430,7 @@ function careerAction(action,id) {
       state.companyPlan=null;issueCompanyOrder();
       log('加入'+FACTIONS[id][0]+'，成為一般隊員。');break;
     case 'quit':
-      if (!isWork()||state.role===4||state.bind>state.week) return;
+      if (!state.role||state.role===4||state.bind>state.week) return;
       state.faction=-1;state.role=0;state.fleet=0;state.employees=0;state.squad=[];state.equipment=false;state.selectedPartner=-1;
       state.revenue=0;state.merit=0;state.season=0;state.streak=0;
       state.companyPlan=null;
@@ -521,8 +528,8 @@ function advanceWeek() {
   state.freelance+=Number(!isWork());
   if (week%4===0) {
     const base=isWork()?(FACTIONS[state.faction]?.[4]||0)+state.cert*4500:0;
-    let delta=base+(state.role===2?18000+Math.round(state.revenue*.18):0)-18000;
-    if (state.role>=3) {
+    let delta=base+(isWork()&&state.role===2?18000+Math.round(state.revenue*.18):0)-18000;
+    if (isWork()&&state.role>=3) {
       const gross=packed()*[310000,265000,278000][state.policy]+Math.round(state.revenue*.65);
       state.season+=gross;
       delta=gross-state.fleet*42000-state.employees*39000-52000-18000;
@@ -574,7 +581,7 @@ function profile() {
     '<div class="list">'+row('現職與證照',title()+' · '+CERT[state.cert])+row('執勤時數',state.hours+' 小時 · 紅牌 '+state.critical+' 件')+row('夥伴培訓','協助 '+state.graduates+' 位隊員考取 EMT-2')+row('重大處置疏失',state.errors+' 次')+'</div>');
 }
 function open(name) {
-  if (tutorial&&['dispatch','train','rest','exam','people','career'].includes(name)&&name!==TUTORIAL[tutorial.step][3]) {
+  if (tutorial&&['job','dispatch','train','rest','exam','people','career'].includes(name)&&name!==TUTORIAL[tutorial.step][3]) {
     toast('請先完成目前的教學步驟。');
     return;
   }
@@ -693,4 +700,5 @@ dialog.addEventListener('scroll',placeTutorialArrow);
 dialog.addEventListener('cancel',event=>{
   if (state.weeklyBulletin||state.pendingMove) event.preventDefault();
 });
+watchMobilePanel();
 render();

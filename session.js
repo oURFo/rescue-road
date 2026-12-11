@@ -7,12 +7,12 @@ const EMBEDDED_SCENES = {};
 const BASE_STATS = [25,28,32,26];
 const PLAYER_AVATARS = [68,69,70,71];
 const TUTORIAL = [
-  ['接下第一班勤務','跟著發光箭頭按「出勤」，選一件綠牌勤務。可先看難度提示，再確認出勤。','出勤','dispatch'],
-  ['觀看自動處理','初評、處置、交班會自動播放。下方紀錄會顯示每一階段採用的屬性、技能和檢定結果。','繼續勤務','dispatch'],
+  ['在 622 便利商店打工','見習生須取得 EMT-1 才能接救護勤務。先按「打工」，用一點行動力賺取學費。','打工','job'],
+  ['等候打工結算','補貨、結帳與交班會自動進行。班次結束後，薪資會存入帳戶。','繼續打工','job'],
   ['練習補強屬性','按下「進修」，選一項屬性鍛鍊。專業影響初評，冷靜影響壓力情境，體魄影響搬運，交涉影響溝通。','進修','train'],
-  ['讓精力回升','出勤與進修會消耗精力。低於 20 時，出勤判定會受罰。按下「休養」補充精力。','休養','rest'],
+  ['讓精力回升','打工與進修會消耗精力。按下「休養」補充精力。','休養','rest'],
   ['查看考照條件','從底部「其他」開啟「政府考選」，查看升上 EMT-1 的屬性、技能與報名費。','政府考選','exam'],
-  ['準備開始職涯','每週有 3 點行動力。勤務太難時，可以到「其他」選擇 622 便利商店打工。遊戲中可隨時使用右上角的五個存檔欄位。','完成教學',null]
+  ['準備開始職涯','每週有 3 點行動力。先打工籌措學費與報名費，再進修並考取 EMT-1。正式遊戲可從右上角存檔。','完成教學',null]
 ];
 let screen = 'home';
 let drawer = '';
@@ -41,6 +41,7 @@ function save() {
 function closeDrawer() {
   if (drawer==='new-run') creator=null;
   stopPlayback();
+  releaseMobilePanel();
   drawer='';
   if (dialog.open) dialog.close();
   render();
@@ -55,6 +56,11 @@ function showHome() {
 }
 function enterGame(name,run=null,slot=-1) {
   state=run??{...fresh(),name};
+  if (!state.cert&&state.active?.kind==='mission') {
+    state.active=null;
+    if (!state.hospital) state.ap=Math.min(3,state.ap+1);
+    log('見習階段的未完成勤務已取消，已退還出勤行動力。取得 EMT-1 後可重新接案。');
+  }
   npcFilter={name:'',faction:'all'};
   screen='game';
   activeSlot=slot;
@@ -138,7 +144,7 @@ function tutorialNote(compact=false) {
   if (!tutorial) return '';
   const {step}=tutorial;
   const [headline,text,label,target]=TUTORIAL[step];
-  const closing=drawer==='report'?'勤務結束。查看檢定與報酬後，按箭頭標示的關閉按鈕。':
+  const closing=drawer==='job-report'?'班次完成。確認薪資後，按箭頭標示的關閉按鈕。':
     drawer==='train'&&step===3?'訓練完成。按箭頭標示的關閉按鈕，再選擇休養。':
     drawer==='rest'&&step===4?'休養完成。關閉面板，再從「其他」查看政府考選。':
     drawer==='exam'&&step===5?'查看證照門檻後，按箭頭標示的關閉按鈕，回到總覽完成教學。':'';
@@ -235,10 +241,10 @@ function currentScene() {
     const order=currentCompanyOrder();
     return {image:'scenes/'+(headquarters?'operations':COMPANY_SCENES[state.faction])+'.webp',label:title(),
       title:state.faction===4?state.company:FACTIONS[state.faction][0],
-      detail:order&&order.status!=='excused'?'本週指派 · '+orderStatus(order)+' · '+CASES[order.id][0]:
+      detail:!state.cert?'取得 EMT-1 後才開始領薪與出勤。':order&&order.status!=='excused'?'本週指派 · '+orderStatus(order)+' · '+CASES[order.id][0]:
         headquarters?'車隊營運與人力調度':FACTIONS[state.faction]?.[2]??'民間救護車隊'};
   }
-  return {image:'hero.webp',label:tutorial?'教學勤務':'民間救護派遣',title:'東灣市勤務站',detail:state.hospital?'住院休養 · 剩 '+state.hospital+' 週':'在野接案 · '+state.completed.length+' 次出勤'};
+  return {image:'hero.webp',label:tutorial?'新手教學':'民間救護職涯',title:'東灣市勤務站',detail:state.hospital?'住院休養 · 剩 '+state.hospital+' 週':!state.cert?'見習階段 · 打工、進修與考照':'在野接案 · '+state.completed.length+' 次出勤'};
 }
 function render() {
   document.body.dataset.screen=screen;
@@ -261,8 +267,8 @@ function render() {
     '<span class="status-energy"><span>'+(state.energy<20?'過勞':'精力')+'</span><span class="meter'+(state.energy<20?' danger':'')+'"><span style="display:block;height:100%;width:'+state.energy+'%;background:'+(state.energy<20?'#ff8798':'var(--hud-accent)')+'"></span></span><b>'+state.energy+'</b></span>'+
     '<span class="status-details"><span><b>'+money(state.cash)+'</b></span><span>聲望 <b>'+state.rep+'</b></span></span>';
   $('calendar').innerHTML=weekLabel(state.week)+'<small>行動力 <b>'+state.ap+' / 3</b></small>';
-  $('duty-button').textContent=state.ending!==null?'生涯結局':state.active?'繼續':hasEmployer()?'公司派單':'出勤';
-  $('duty-button').dataset.open=state.ending!==null?'ending':'dispatch';
+  $('duty-button').textContent=state.ending!==null?'生涯結局':state.active?'繼續':!state.cert?'打工':hasEmployer()?'公司派單':'出勤';
+  $('duty-button').dataset.open=state.ending!==null?'ending':!state.cert&&!state.active?'job':state.active?.kind==='job'?'job':'dispatch';
   $('duty-button').disabled=Boolean(tutorial&&tutorial.step>1);
   $('train-button').disabled=Boolean(state.active)||state.ending!==null||Boolean(tutorial&&tutorial.step!==2);
   $('rest-button').disabled=Boolean(state.active)||state.ending!==null||Boolean(tutorial&&tutorial.step!==3);
@@ -280,22 +286,22 @@ function guideTarget() {
   if (!tutorial) return null;
   if (dialog.open) {
     const selectors={
-      dispatch:'[data-action="prepare"]:not(:disabled)',
-      prepare:'[data-action="start-duty"]',
-      report:'[data-action="close"]',
+      job:'[data-action="start-job"]',
+      'job-report':'[data-action="close"]',
       train:tutorial.step===2?'[data-action="train"]:not(:disabled)':'[data-action="close"]',
       rest:tutorial.step===3?'[data-action="rest"]:not(:disabled)':'[data-action="close"]',
       exam:'[data-action="close"]',
       'practice-save':'[data-action="return-practice"]'
     };
     const selector=selectors[drawer];
-    return selector?dialog.querySelector(selector):drawer==='mission'?null:dialog.querySelector('[data-action="close"]');
+    return selector?dialog.querySelector(selector):drawer==='job-playing'?null:dialog.querySelector('[data-action="close"]');
   }
   const dock=['duty-button','duty-button','train-button','rest-button',$('more').open?'exam-button':'more-label'];
   return tutorial.step===5?$('coach').querySelector('[data-action="tutorial-finish"]'):$(dock[tutorial.step]);
 }
 function placeTutorialArrow() {
-  const target=guideTarget();
+  const candidate=guideTarget();
+  const target=candidate&&!candidate.closest('[hidden]')?candidate:null;
   const arrow=$('tutorial-arrow');
   if (lastGuideTarget!==target) {
     lastGuideTarget?.classList.remove('guide-target');

@@ -102,6 +102,7 @@ function settlePlayerMove(move) {
     $('dialog-inner').querySelector('.dialog-title').insertAdjacentHTML('afterend',
       '<aside class="move-receipt" role="status"><strong>行動完成</strong>'+(note?'<p>'+esc(note)+'</p>':'')+
       (deltas.length?'<p>'+deltas.join(' · ')+'</p>':'')+'</aside>');
+    layoutMobilePanel(true);
     placeTutorialArrow();
   }
 }

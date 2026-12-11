@@ -1,6 +1,6 @@
 // Employer orders are tracked separately from voluntary work.
 function hasEmployer() {
-  return state.role>=1&&state.role<=3&&state.faction>=0&&state.faction<FACTIONS.length;
+  return state.cert>0&&state.role>=1&&state.role<=3&&state.faction>=0&&state.faction<FACTIONS.length;
 }
 function companyPlan() {
   if (!hasEmployer()) return null;
