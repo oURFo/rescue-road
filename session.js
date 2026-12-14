@@ -62,9 +62,11 @@ function enterGame(name,run=null,slot=-1) {
     log('見習階段的未完成勤務已取消，已退還出勤行動力。取得 EMT-1 後可重新接案。');
   }
   npcFilter={name:'',faction:'all'};
-  gearTab='shop';
+  gearTab='owned';
   screen='game';
   activeSlot=slot;
+  if (state.pendingMove?.action==='gear-buy') state.pendingMove=null;
+  if (!tutorial) grantCareerGear();
   issueCompanyOrder();
   closeDrawer();
   if (state.weeklyBulletin) playWeekBulletin();

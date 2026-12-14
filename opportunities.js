@@ -41,9 +41,10 @@ function settleOpportunity(item,success) {
   if (item.extra) state.cash+=item.extra;
   if (item.rep) state.rep+=item.rep;
   if (item.skill!==undefined) gainSkill(item.skill,4);
+  const equipment=grantGear(item.key);
   const result=item.title+' · '+item.benefit;
   log(result);
-  return result;
+  return result+(equipment.length?' · 取得 '+equipment.join('、'):'');
 }
 function opportunityFeedback() {
   const item=currentOpportunity();
@@ -60,12 +61,14 @@ function opportunityLink() {
 function opportunityView() {
   const item=currentOpportunity();
   if (!item) return view('city-opportunity','本週限時機會','<p>本週沒有可參與的限時項目。下次週播報會說明新的安排。</p>');
+  const gearReward=GEAR.filter((gear,id)=>gear[3]===item.key&&!state.gearOwned?.includes(id)).map(gear=>gear[0]);
   const ready=available()&&!tutorial&&item.status==='open'&&(item.kind!=='duty'||state.cert>0);
   const action=item.kind==='duty'?button('查看支援勤務','prepare',item.caseId,!ready,'primary'):
     item.kind==='job'?button('開始支援晚班','city-job','',!ready,'primary'):
     button('參加觀摩','city-visit','',!ready,'primary');
   view('city-opportunity',item.title, '<figure class="playback-visual"><img src="'+sceneUrl('scenes/'+item.image+'.webp')+'" alt=""></figure>'+
     '<p>'+item.notice+'</p>'+row('本週限定 · 行動力 1 點',item.benefit)+
+    (gearReward.length?'<p>首次成功另可取得 '+esc(gearReward.join('、'))+'。</p>':'')+
     (item.status==='open'?'':'<p>本週已處理此機會。</p>')+'<div class="action-line">'+action+'</div>');
 }
 function finishCityVisit() {

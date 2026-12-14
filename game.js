@@ -366,8 +366,10 @@ function gradeExam(choice) {
   const score=Math.min(100,a.score+(e.step===3&&state.faction===2&&a.referred?5:0));
   const passed=score>=e.pass;
   const certificate=CERT[e.step];
+  let issuedGear=[];
   if (passed) {
     state.cert=e.step;
+    issuedGear=grantCareerGear();
     state.certWeek=state.week;
     if (a.binding) state.bind=state.week+48;
     SKILLS.forEach((sk,i)=>{if (sk[1]===state.cert) state.skills[i]=Math.max(level(i),1);});
@@ -377,6 +379,7 @@ function gradeExam(choice) {
   state.active=null;
   log(certificate+' 考選 '+score+' 分 · '+(passed?'通過':'下週可優惠補考'));
   view('exam-result','考選結果','<p class="'+(passed?'good':'danger-text')+'">'+score+' 分 · '+(passed?'取得 '+certificate:'未達及格線')+'</p>'+
+    (issuedGear.length?'<p>配發裝備：'+esc(issuedGear.join('、'))+'</p>':'')+
     '<p class="muted">'+(passed?(e.step===1?'救護派遣已開放，可開始接案或申請救護公司職務。':'新證照與對應技能當週生效。'):'保留累積進度，下週可使用補考優惠。')+'</p>'+button('回到總覽','close','',false,'primary'));
 }
 function hireOK(id) {
@@ -660,9 +663,9 @@ document.addEventListener('click',event=>{
     case 'city-visit':
       if (!tutorial&&available()&&currentOpportunity()?.kind==='visit'&&currentOpportunity().status==='open') queuePlayerMove('city-visit');
       return;
-    case 'gear-shop':case 'gear-owned':
-      gearTab=action==='gear-shop'?'shop':'owned';gearView();return;
-    case 'gear-buy':case 'gear-equip':case 'gear-remove':
+    case 'gear-catalog':case 'gear-owned':
+      gearTab=action==='gear-catalog'?'catalog':'owned';gearView();return;
+    case 'gear-equip':case 'gear-remove':
       queuePlayerMove(action,id);return;
     case 'start-exam':case 'exam-choice':case 'train':case 'social':case 'rest':
       queuePlayerMove(action,id);return;
