@@ -30,12 +30,19 @@ const FIELD_SKILL_SECONDS={1:4,2:3,3:5,4:7,10:3,13:6,14:5,15:7,20:5};
 const FIELD_COLORS=['green','yellow','red','black'];
 const FIELD_LABELS=['綠牌 · 可等候','黃牌 · 需關注','紅牌 · 需優先','黑牌 · 無生命反應'];
 const FIELD_SIGNS=['可自行移動，能清楚回答。','無法自行走動，仍有回應。','呼喚反應微弱，狀態急速下滑。','無生命反應。'];
+const FIELD_VITALS=[
+  {label:'心跳',keys:['abdomen','leg','weak','breath']},
+  {label:'血壓',keys:['abdomen','leg','weak']},
+  {label:'血氧',keys:['breath']},
+  {label:'呼吸頻率',keys:['breath']}
+];
 let fieldTimer;
 let fieldLast=0;
 let fieldPaint=0;
 let fieldInput={};
 let fieldStick={x:0,y:0};
 let fieldPrompt=null;
+let fieldSelection=null;
 let skipIncident=false;
 
 function maybeIncident(action,args=[]) {
@@ -78,16 +85,21 @@ function fieldResponse(p,profile) {
   return p.hp<40?'反應遲緩':profile.response==='無反應'?'反應遲緩':profile.response;
 }
 function fieldVitals(p) {
-  if (p.dead) return ['—','—','—','—'];
+  if (p.dead) return FIELD_VITALS.map(()=>({value:'—',abnormal:false}));
   const keys=new Set(openProblems(p).map(problem=>problem.key));
   const bleeding=keys.has('abdomen')||keys.has('leg');
   const breathing=keys.has('breath');
   const deficit=100-p.hp;
   const systolic=Math.round(124-deficit*.43-(bleeding?12:0));
-  return [Math.round(75+deficit*.43+(bleeding?13:0))+' bpm',
-    systolic+'/'+Math.round(systolic*.64)+' mmHg',
-    Math.round(99-deficit*.09-(breathing?10:0))+'%',
-    Math.round(breathing?Math.max(5,13-deficit*.07):16+deficit*.08)+' 次／分'];
+  const pulse=Math.round(75+deficit*.43+(bleeding?13:0));
+  const oxygen=Math.round(99-deficit*.09-(breathing?10:0));
+  const respiration=Math.round(breathing?Math.max(5,13-deficit*.07):16+deficit*.08);
+  return [
+    {value:pulse+' bpm',abnormal:!p.done&&pulse>100},
+    {value:systolic+'/'+Math.round(systolic*.64)+' mmHg',abnormal:!p.done&&systolic<100},
+    {value:oxygen+'%',abnormal:!p.done&&oxygen<94},
+    {value:respiration+' 次／分',abnormal:!p.done&&(respiration<12||respiration>23)}
+  ];
 }
 const fieldTime=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0');
 const fieldJobTime=job=>Math.max(0,job.duration-job.elapsed);
@@ -100,10 +112,37 @@ function fieldNodes(e) {
   const teammates=e.npcs.map((n,i)=>'<span class="field-responder field-npc" data-npc="'+i+'" title="'+esc(NPCS[n.id].name)+'" aria-hidden="true">'+(i+1)+'</span>').join('');
   return patients+teammates+'<span class="field-responder field-player" aria-label="玩家">你</span>';
 }
-const fieldButton=(label,action,value='')=>'<button type="button" data-field="'+action+'" data-value="'+value+'">'+label+'</button>';
+const fieldButton=(label,action,value='',disabled=false)=>'<button type="button" data-field="'+action+'" data-value="'+value+'"'+(disabled?' disabled':'')+'>'+label+'</button>';
+function fieldObservation(label,index,code,selected,content=label) {
+  return '<button type="button" class="field-observation" data-field="observe" data-value="'+(index*100+code)+
+    '" aria-pressed="'+Boolean(selected)+'">'+content+'</button>';
+}
+function fieldTreatmentMenu(e,p,index,code) {
+  const vital=FIELD_VITALS[code-10];
+  const label=vital?.label??(code===20?'意識狀態':FIELD_PROBLEMS[p.problems[code].key].label);
+  const title='<div class="field-selection-title"><b>'+label+'</b>'+fieldButton('收合','dismiss')+'</div>';
+  if (e.role==='triage'&&p.marked===null&&!p.done) {
+    return title+FIELD_LABELS.map((item,i)=>fieldButton(item+' · 2 秒','mark',index*100+i)).join('');
+  }
+  if (e.role!=='aid'||p.dead||p.done) return title;
+  const keys=vital?.keys??(code===20?['breath','weak','abdomen','leg']:null);
+  const choices=p.problems.map((problem,slot)=>{
+    if (problem.resolved||(keys?!keys.includes(problem.key):slot!==code)) return '';
+    const definition=FIELD_PROBLEMS[problem.key];
+    const assigned=e.npcs.some(n=>n.job?.index===index&&n.job.slot===slot);
+    return '<div class="field-treatment-group">'+(keys||assigned?'<span class="field-assigned">'+definition.label+
+      (assigned?' · NPC 處置中':'')+'</span>':'')+definition.skills.map(id=>{
+      const [name,cert]=SKILLS[id];
+      const requirement=cert>state.cert?' · 需 '+CERT[cert]:'';
+      return fieldButton(name+' · '+FIELD_SKILL_SECONDS[id]+' 秒'+requirement,'treat',index*1000+slot*100+id,assigned||Boolean(requirement));
+    }).join('')+'</div>';
+  }).join('');
+  return title+(choices||'<p class="field-assigned">目前沒有對應的處置。</p>');
+}
 function showIncident() {
   const e=state.incident;
   if (!e) return;
+  fieldSelection=null;
   e.patients.forEach((p,i)=>{
     p.problems??=fieldProfile(e,i).problems.map(key=>({key,resolved:p.done}));
   });
@@ -169,14 +208,31 @@ function updateField() {
   $('field-tip').textContent=p?'傷患 '+(index+1)+' · '+(p.dead?'已死亡':p.done?'已穩定':'監測已連接'):'移動到傷患旁，監測面板會自動開啟。';
   const monitor=$('field-monitor');
   const values=p?fieldVitals(p):[];
-  const markup=p?'<dl class="field-vitals">'+['心跳','血壓','血氧','呼吸頻率'].map((label,i)=>
-    '<div><dt>'+label+'</dt><dd>'+values[i]+'</dd></div>').join('')+'</dl>'+
-    '<p class="field-response">意識狀態 · '+response+'</p>'+
+  if (fieldSelection?.index!==index) fieldSelection=null;
+  const canObserve=p&&!e.job&&e.practice!==4&&!p.done&&(e.role==='triage'?p.marked===null:!p.dead);
+  const code=fieldSelection?.code;
+  const markup=p?'<dl class="field-vitals">'+FIELD_VITALS.map(({label},i)=>{
+    const value='<span data-vital="'+i+'"></span>';
+    const interactive=canObserve&&values[i].abnormal;
+    return '<div data-abnormal="'+values[i].abnormal+'"><dt'+(interactive?' class="field-vital-heading"':'')+'>'+label+'</dt><dd>'+
+      (interactive?fieldObservation(label,index,10+i,code===10+i,
+        '<span class="field-vital-label">'+label+'</span>'+value):value)+'</dd></div>';
+  }).join('')+'</dl>'+
+    '<p class="field-response">'+(canObserve&&response!=='有回應'?
+      fieldObservation('意識狀態 · '+response,index,20,code===20):'意識狀態 · '+response)+'</p>'+
     (e.role==='triage'?'<p>'+FIELD_SIGNS[fieldSeverity(p)]+'</p>':'')+
-    '<ul class="field-problems">'+p.problems.map(problem=>'<li data-resolved="'+problem.resolved+'">'+
-      FIELD_PROBLEMS[problem.key].label+(problem.resolved?' · 已處理':'')+'</li>').join('')+'</ul>'+
+    '<ul class="field-problems">'+p.problems.map((problem,slot)=>{
+      const label=FIELD_PROBLEMS[problem.key].label;
+      return '<li data-resolved="'+problem.resolved+'">'+
+        (canObserve&&!p.dead&&!problem.resolved?fieldObservation(label,index,slot,code===slot):
+          label+(problem.resolved?' · 已處理':''))+'</li>';
+    }).join('')+'</ul>'+
     '<dl class="field-complaint"><dt>主訴</dt><dd>'+esc(p.complaint??'')+'</dd></dl>':'';
   if (monitor.dataset.markup!==markup) {monitor.dataset.markup=markup;monitor.innerHTML=markup;}
+  values.forEach(({value},i)=>{
+    const node=monitor.querySelector('[data-vital="'+i+'"]');
+    if (node.textContent!==value) node.textContent=value;
+  });
   const work=$('field-work');
   const jobs=[...(e.job?[['你',e.job]]:[]),
     ...e.npcs.filter(n=>n.job?.index===index).map(n=>[NPCS[n.id].name,n.job])];
@@ -188,16 +244,7 @@ function updateField() {
     choices=fieldButton('中止'+fieldJobLabel(e.job),'interrupt');
   } else if (p) {
     if (!p.dead&&!p.asked&&e.practice!==4) choices=fieldButton('詢問主訴 · 2 秒','ask',index);
-    if (e.role==='triage'&&p.marked===null&&!p.done) {
-      choices+=FIELD_LABELS.map((label,i)=>fieldButton(label+' · 2 秒','mark',index*100+i)).join('');
-    } else if (e.role==='aid'&&!p.dead&&!p.done) {
-      choices+=p.problems.map((problem,slot)=>{
-        if (problem.resolved) return '';
-        if (e.npcs.some(n=>n.job?.index===index&&n.job.slot===slot)) return '<span class="field-assigned">'+FIELD_PROBLEMS[problem.key].label+' · NPC 處置中</span>';
-        return FIELD_PROBLEMS[problem.key].skills.filter(id=>SKILLS[id][1]<=state.cert)
-          .map(id=>fieldButton(SKILLS[id][0]+' · '+FIELD_PROBLEMS[problem.key].label+' · '+FIELD_SKILL_SECONDS[id]+' 秒','treat',index*1000+slot*100+id)).join('');
-      }).join('');
-    }
+    if (canObserve&&code!==undefined) choices+='<section class="field-selection">'+fieldTreatmentMenu(e,p,index,code)+'</section>';
   }
   const options=$('field-options');
   if (e.practice===4) choices=fieldButton('開始正式救援','deploy');
@@ -208,8 +255,8 @@ function updateField() {
   const instruction=[
     '',
     '① 用 WASD、方向鍵或搖桿，往發光的 7 號傷患移動。靠近會自動開啟生命徵象與傷情。',
-    e.role==='triage'?'② 主訴可先詢問。這位傷患無法自行移動，但仍有回應，試著選黃牌。':
-      '② 主訴可先詢問。依傷患各項問題選擇處置順序，試著先處理受困或頸部傷勢。',
+    e.role==='triage'?'② 點選傷患的異常，展開檢傷選項。這位傷患無法自行移動，但仍有回應，試著選黃牌。':
+      '② 點選傷情或紅色生命數值才會展開處置。試著點選「右腳受困，無法自行移動」。',
     '依傷患狀態選擇一項操作完成練習。',
     '練習完成。正式救援中，處置期間傷患仍可能惡化或死亡。可中止手上的處置，優先支援更危急的傷患。'
   ][e.practice]??'';
@@ -352,7 +399,7 @@ function attemptFieldAction(action,value) {
   const e=state.incident;
   if (!e||e.status!=='live') return;
   if (action==='deploy'&&e.practice===4) {
-    e.practice=0;e.message='正式救援開始。';fieldPrompt=null;fieldLast=performance.now();save();updateField();return;
+    e.practice=0;e.message='正式救援開始。';fieldPrompt=null;fieldSelection=null;fieldLast=performance.now();save();updateField();return;
   }
   if (action==='interrupt'&&e.job) {
     e.message='已中止'+fieldJobLabel(e.job)+'，可移動或選擇其他處置。';
@@ -360,11 +407,21 @@ function attemptFieldAction(action,value) {
   }
   if (e.job) return;
   if (e.practice===4) return;
-  const index=action==='treat'?Math.floor(value/1000):action==='mark'?Math.floor(value/100):value;
+  if (action==='dismiss') {fieldSelection=null;updateField();return;}
+  const index=action==='treat'?Math.floor(value/1000):action==='mark'||action==='observe'?Math.floor(value/100):value;
   const p=e.patients[index];
   if (e.practice&&index!==6) return;
   if (!p||distance(e.player,p)>11) {e.message='請先移動到傷患旁。';updateField();return;}
   fieldPrompt=index;
+  if (action==='observe') {
+    const code=value%100;
+    if (p.done||(e.role==='triage'?p.marked!==null:p.dead)) return;
+    const valid=code===20?fieldResponse(p,fieldProfile(e,index))!=='有回應':
+      FIELD_VITALS[code-10]?fieldVitals(p)[code-10].abnormal:!p.dead&&p.problems[code]&&!p.problems[code].resolved;
+    if (!valid) return;
+    fieldSelection=fieldSelection?.index===index&&fieldSelection?.code===code?null:{index,code};
+    updateField();return;
+  }
   if (action==='inspect') {
     updateField();return;
   }
@@ -382,6 +439,7 @@ function attemptFieldAction(action,value) {
     job={slot,skill,duration:FIELD_SKILL_SECONDS[skill]};
   }
   if (!job) return;
+  if (action!=='ask') fieldSelection=null;
   e.job={...job,index,action,elapsed:0};
   e.message='開始'+fieldJobLabel(e.job)+'。';
   save();updateField();
@@ -422,13 +480,13 @@ function finishFieldAction(e,p,job) {
 function finishFieldPractice(e,message) {
   delete e.patients[6].asked;
   delete e.patients[6].complaint;
-  e.message=message;e.practice=4;fieldPrompt=null;
+  e.message=message;e.practice=4;fieldPrompt=null;fieldSelection=null;
 }
 function completeIncident() {
   const e=state.incident;
   if (!e||e.status!=='live') return;
   cancelAnimationFrame(fieldTimer);
-  fieldInput={};fieldStick={x:0,y:0};fieldPrompt=null;
+  fieldInput={};fieldStick={x:0,y:0};fieldPrompt=null;fieldSelection=null;
   e.job=null;
   e.npcs.forEach(n=>{n.job=null;});
   e.status='report';
@@ -457,7 +515,7 @@ function mountIncidentControls() {
   overlay.addEventListener('cancel',event=>event.preventDefault());
   overlay.addEventListener('click',event=>{
     const target=event.target.closest('button');
-    if (!target||!state.incident) return;
+    if (!target||target.disabled||!state.incident) return;
     const action=target.dataset.field;
     if (action==='begin'&&state.incident.status==='brief') {
       state.incident.role=target.dataset.value==='triage'&&state.cert>=2?'triage':'aid';

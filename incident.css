@@ -56,6 +56,18 @@
 .field-job{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:4px 6px;margin-top:4px;border-radius:4px;background:#23384a;color:#ffdfa6;font-size:12px}
 .field-job progress{grid-column:1/-1;width:100%;height:9px;accent-color:#ffcb78}
 .field-assigned{font-size:12px;align-self:center;color:#b8d9ec}
+.field-vitals dt.field-vital-heading{display:none}
+.field-vitals [data-abnormal="true"] dd,.field-vitals [data-abnormal="true"] button{color:#ff9998}
+.field-vitals .field-observation{display:block;width:100%;text-align:left;padding:2px;color:inherit;background:none;border-color:#c56b70}
+.field-vital-label{display:block;font-size:11px}
+.field-observation{cursor:pointer;color:#ffe1cd;border:1px solid #bd8272;border-radius:4px;text-align:left;font-size:inherit;padding:3px 6px;background:#3d2d32}
+.field-observation[aria-pressed="true"]{outline:2px solid #ffcb78;outline-offset:1px}
+.field-problems li:has(button){padding:0;background:none}
+.field-selection{width:100%;display:grid;gap:5px;padding:5px;border:1px solid #607787;border-radius:5px}
+.field-selection-title{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px}
+.field-treatment-group{display:flex;flex-wrap:wrap;gap:4px}
+.field-treatment-group .field-assigned{width:100%}
+#field-options button:disabled{opacity:.63;cursor:not-allowed}
 @media(max-width:650px){
   #incident-screen{padding:8px}
   .field-layout{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"map map" "patient stick";gap:5px}
