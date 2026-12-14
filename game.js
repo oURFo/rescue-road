@@ -46,13 +46,23 @@ const pay = c => [3300,8600,19500][c[3]] + c[4]*3100 + (c[2]===1?1400:0);
 const assets = () => state.cash+state.fleet*1100000+(state.equipment?180000:0);
 const packed = () => Math.min(state.fleet,Math.floor((state.employees+state.squad.length+1)/3));
 const weekLabel = w => '第 '+(Math.floor((w-1)/48)+1)+' 年 · 第 '+((w-1)%48+1)+' 週';
+function skillDifficulty(id) {
+  return SKILL_DIFFICULTIES[SKILLS[id][5]];
+}
+function skillXpRequired(id,currentLevel=level(id)) {
+  return Math.ceil((currentLevel?4+currentLevel*2:2)*skillDifficulty(id)[1]);
+}
+function skillProgress(id) {
+  return level(id)>=SKILL_MAX_LEVEL?'已達上限':'熟練度 '+(state.xp[id]||0)+' / '+skillXpRequired(id);
+}
 function gainSkill(id,amount) {
-  if (level(id)>=5) return;
+  if (level(id)>=SKILL_MAX_LEVEL) return;
   state.xp[id]=(state.xp[id]||0)+amount;
-  while (level(id)<5 && state.xp[id]>=(level(id)?4+level(id)*2:2)) {
-    state.xp[id]-=level(id)?4+level(id)*2:2;
+  while (level(id)<SKILL_MAX_LEVEL && state.xp[id]>=skillXpRequired(id)) {
+    state.xp[id]-=skillXpRequired(id);
     state.skills[id]=level(id)+1;
   }
+  if (level(id)===SKILL_MAX_LEVEL) state.xp[id]=0;
 }
 function consume(ap=1,energy=0) {
   state.ap-=ap;
@@ -216,7 +226,7 @@ function trainView() {
     (tutorial?'<p class="muted">教學練習免學費。</p>':state.cash<fee?'<p class="yellow">存款不足，暫時無法進修。</p>':state.cash<skillFee?'<p class="yellow">存款可支付基礎訓練，專項進修費用不足。</p>':'')+'<div class="commands">'+
     STATS.map((name,id)=>button('練'+name+'<small>'+state.stats[id]+' / 100</small>','train',id,!canTrain||state.cash<fee,'command')).join('')+
     '</div><div class="filters"><select id="skill-select" aria-label="選擇進修技能">'+SKILLS.map(([name,cert],i)=>cert<=state.cert||(state.cert===0&&i===8)?
-      '<option value="'+i+'">'+name+' · Lv.'+level(i)+'</option>':'').join('')+'</select>'+
+      '<option value="'+i+'">'+name+' · '+skillDifficulty(i)[0]+' · Lv.'+level(i)+'/'+SKILL_MAX_LEVEL+' · '+skillProgress(i)+'</option>':'').join('')+'</select>'+
     button('專項進修','skill','',!canTrain||state.cash<skillFee)+'</div>');
 }
 function train(id,skill=null) {
@@ -497,7 +507,7 @@ function endingCheck() {
   const [tec,cal,,cha]=state.stats;
   const checks=[
     state.role===4&&packed()>=4&&assets()>=8000000&&state.rep>=700,
-    state.cert===3&&tec>=90&&cal>=90&&Object.values(state.skills).filter(l=>l===5).length>=5&&!state.deaths,
+    state.cert===3&&tec>=90&&cal>=90&&Object.values(state.skills).filter(l=>l>=5).length>=5&&!state.deaths,
     state.rep>=850&&state.goodwill>=40&&cha>=80,
     state.freelance/240>=.8&&state.cert===3&&state.cash>=3000000&&state.rep>=500,
     state.role===3&&state.streak>=4&&rel(state.faction)>=85,
@@ -581,7 +591,8 @@ function manual() {
     (state.active?openButton('返回進行中的勤務','dispatch','primary'):'')+
     '<div class="list">'+SKILLS.filter((s,i)=>s[1]<=state.cert||level(i)).map(s=>{
       const id=SKILLS.indexOf(s);
-      return row(s[0],s[4]+(s[3]>=0?'　'+BAGS[s[3]]:''),'<span class="badge">Lv.'+level(id)+'</span>');
+      return row(s[0],s[4]+(s[3]>=0?'　'+BAGS[s[3]]:'')+'<br>學習難度：'+skillDifficulty(id)[0]+' · '+skillProgress(id),
+        '<span class="badge">Lv.'+level(id)+' / '+SKILL_MAX_LEVEL+'</span>');
     }).join('')+'</div>');
 }
 function profile() {
