@@ -1,5 +1,6 @@
 #incident-screen{width:min(900px,calc(100vw - 20px));max-width:none;max-height:calc(100dvh - 16px);inset:50% auto auto 50%;transform:translate(-50%,-50%);margin:0;padding:12px;background:#101e2bf7;border:1px solid #576c7f;border-radius:12px;overflow:auto;color:#f1f7fa}
 #incident-screen::backdrop{background:#050b14da}
+#incident-screen[open][data-phase="live"]{display:grid;grid-template-rows:auto auto auto minmax(0,1fr);height:min(650px,calc(100dvh - 16px));overflow:hidden}
 .field-head,.field-legend,.field-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .field-head h2{font-size:clamp(16px,3vw,23px);line-height:1.2;margin:3px 0 5px}
 .field-overline{color:#ffba79;font-size:12px;font-weight:800}
@@ -7,6 +8,7 @@
 .field-legend{font-size:12px;margin:5px 0;color:#c4d8e5}
 .field-legend b{color:#8ff9df}
 .field-arrivals{margin:0 0 5px;color:#b9dcec;font-size:12px}
+#incident-screen[data-phase="live"] .field-arrivals{min-height:1.5em}
 .field-map{position:relative;isolation:isolate;aspect-ratio:5/3;max-height:min(54dvh,500px);min-height:180px;background:#263f4e center / 100% 100% no-repeat;overflow:hidden;border:1px solid #7a9aab;border-radius:7px;touch-action:none}
 .field-map::before{content:'';position:absolute;inset:0;background:#08202a22;z-index:-1}
 .field-map svg{width:100%;height:100%;pointer-events:none;position:absolute;inset:0}
@@ -44,9 +46,9 @@
 .patient[data-guide="true"]::after{content:'▼';position:absolute;top:-20px;color:#ffdb8d;font-size:15px;text-shadow:0 0 8px #ff8a26;animation:field-guide .7s alternate infinite ease-in-out;pointer-events:none}
 @keyframes field-guide{to{transform:translateY(-5px)}}
 @media(prefers-reduced-motion:reduce){.patient[data-guide="true"]::after{animation:none}}
-.field-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,.55fr);grid-template-rows:max-content 1fr;grid-template-areas:"map patient" "stick patient";align-items:start;gap:8px}
-.field-layout>.field-map{grid-area:map}
-.field-layout>.field-live{grid-area:patient;border:1px solid #466071;border-radius:8px;padding:8px;background:#172937;min-height:190px}
+.field-layout{display:grid;min-height:0;grid-template-columns:minmax(0,1fr) minmax(245px,.55fr);grid-template-rows:minmax(0,1fr) auto;grid-template-areas:"map patient" "stick patient";align-items:start;gap:8px}
+.field-layout>.field-map{grid-area:map;width:100%;min-height:0;max-height:100%}
+.field-layout>.field-live{grid-area:patient;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;overflow-anchor:none;scrollbar-gutter:stable;border:1px solid #466071;border-radius:8px;padding:8px;background:#172937}
 .field-layout>.field-bottom{grid-area:stick;margin:0}
 .field-coach{margin:0 0 8px}
 .field-vitals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0}
@@ -85,11 +87,14 @@
 .field-record-timeline time{color:#9dded9;font-variant-numeric:tabular-nums}
 @media(max-width:650px){
   #incident-screen{padding:8px}
-  .field-layout{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"map map" "patient stick";gap:5px}
+  #incident-screen[open][data-phase="live"]{height:calc(100dvh - 16px)}
+  #incident-screen[data-phase="live"] .field-arrivals{height:2.8em}
+  .field-layout{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:minmax(0,39%) minmax(0,1fr);grid-template-areas:"map map" "patient stick";gap:5px}
+  .field-layout>.field-map{height:100%;aspect-ratio:auto}
   .field-map{min-height:140px;max-height:34dvh}
   .field-panel p{font-size:12px}
   .field-joystick{width:50px;height:50px}
-  .field-layout>.field-live{min-height:105px;max-height:36dvh;overflow:auto;padding:5px}
+  .field-layout>.field-live{padding:5px}
   .field-vitals{grid-template-columns:repeat(4,minmax(0,1fr))}
   .field-vitals div{padding:3px}
   .field-vitals dd{font-size:11px}

@@ -287,6 +287,7 @@ function showIncident() {
   cancelAnimationFrame(fieldTimer);
   const plan=INCIDENTS[e.template];
   const overlay=$('incident-screen');
+  overlay.dataset.phase=e.status;
   if (!overlay.open) overlay.showModal();
   document.body.dataset.incident='yes';
   const title='<div class="field-head"><div><span class="field-overline">緊急徵召 · '+plan.kind+'</span><h2>'+plan.name+'</h2></div><div class="field-clock" id="field-clock"></div></div>';
@@ -313,10 +314,10 @@ function showIncident() {
   } else {
     overlay.innerHTML=title+'<div class="field-legend"><b id="field-role"></b><span>□ 傷患　● 救護員</span><span id="field-count"></span></div>'+
       '<p id="field-arrivals" class="field-arrivals" aria-live="polite"></p>'+
-      '<div id="field-coach" class="field-coach" aria-live="polite" hidden></div>'+
       '<div class="field-layout"><div class="field-map" id="field-map" aria-label="大量傷患現場圖" style="background-image:url(\''+sceneUrl('scenes/'+plan.scene+'.webp')+'\')">'+
       '<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M8 55 L8 15 L20 7 L84 7 L93 19 L93 49 L80 55 Z"/><path class="field-route" d="M50 55 V37 L28 22 M50 37 L75 20"/></svg>'+
-      fieldNodes(e)+'</div><div class="field-panel field-live"><p id="field-tip"></p><div id="field-monitor"></div><div id="field-work" hidden></div><p id="field-message" aria-live="polite"></p>'+
+      fieldNodes(e)+'</div><div class="field-panel field-live"><div id="field-coach" class="field-coach" aria-live="polite" hidden></div>'+
+      '<p id="field-tip"></p><div id="field-monitor"></div><div id="field-work" hidden></div><p id="field-message" aria-live="polite"></p>'+
       '<div class="field-actions" id="field-options"></div></div>'+
       '<div class="field-bottom"><div class="field-joystick" aria-label="移動搖桿" role="img"><span></span></div></div></div>';
     fieldLast=performance.now();
@@ -362,6 +363,11 @@ function updateField() {
   const response=p?fieldResponse(p,profile):'';
   $('field-tip').textContent=p?'傷患 '+(index+1)+' · '+(p.dead?'已死亡':fieldCarrier(e,index)?'搬運中':p.done?'已穩定，待後送':'監測已連接'):'移動到傷患旁，監測面板會自動開啟。';
   const monitor=$('field-monitor');
+  const patientKey=String(index??'');
+  if (monitor.dataset.patientKey!==patientKey) {
+    monitor.dataset.patientKey=patientKey;
+    monitor.parentElement.scrollTop=0;
+  }
   const values=p?fieldVitals(p):[];
   if (fieldSelection?.index!==index) fieldSelection=null;
   const canObserve=p&&!e.job&&e.practice!==4&&!p.done&&(e.role==='triage'?p.marked===null:!p.dead);
