@@ -38,6 +38,8 @@ const FIELD_PROFILES=[
   {problems:['breath','trapped'],response:'反應遲緩',complaint:'我呼吸很吃力，右腳卡住了。'}
 ];
 const FIELD_TIME=78;
+const FIELD_ARRIVAL_SPACING=6;
+const FIELD_POST_ARRIVAL_GRACE=5;
 const FIELD_INITIAL_HP=[46,72,27,58,85,38,67,32,74,42];
 const FIELD_AMBULANCE={x:50,y:89};
 const FIELD_LOADING_RANGE=6;
@@ -82,8 +84,20 @@ function maybeIncident(action,args=[]) {
     npcs:members.map((id,i)=>({id,x:FIELD_AMBULANCE.x+(i-1)*8,y:FIELD_AMBULANCE.y-6,target:null})),
     saves:0,deaths:0,correct:0,errors:0,contributions:0,score:0,message:'等待部署。'
   };
+  assignFieldDeployment(state.incident);
   closeDrawer();save();showIncident();
   return true;
+}
+function assignFieldDeployment(e) {
+  e.role=state.cert>=2&&Math.random()<.5?'triage':'aid';
+  e.triageStarted=e.role==='triage';
+  e.deploymentAssigned=true;
+  e.npcs.forEach((n,i)=>{n.arrivalAt=(e.triageStarted?5:0)+i*FIELD_ARRIVAL_SPACING;});
+  e.reinforcementsAt=e.npcs.at(-1)?.arrivalAt??0;
+  e.time=FIELD_TIME+e.reinforcementsAt;
+}
+function fieldDeteriorationAt(e) {
+  return e.deploymentAssigned?e.reinforcementsAt+FIELD_POST_ARRIVAL_GRACE:0;
 }
 function drawIncidentTemplate(first) {
   const last=state.lastIncidentTemplate??INCIDENTS.findIndex(plan=>plan.name===state.incidentArchive?.[0]?.name);
@@ -233,6 +247,7 @@ function showIncident() {
   if (!e) return;
   fieldSelection=null;
   initFieldHistory(e);
+  if (e.status==='brief'&&!e.deploymentAssigned) {assignFieldDeployment(e);save();}
   e.triageStarted??=e.role==='triage';
   if (e.job?.action==='mark') {
     const {index,color}=e.job;
@@ -250,10 +265,11 @@ function showIncident() {
     overlay.innerHTML=title+'<div class="field-map field-preview" style="background-image:url(\''+sceneUrl('scenes/'+plan.scene+'.webp')+'\')">'+
       '<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M8 55 L8 15 L20 7 L84 7 L93 19 L93 49 L80 55 Z"/></svg></div>'+
       '<div class="field-panel"><p>'+plan.desc+'</p><p>'+e.patients.length+' 名傷患 · '+(e.npcs.length+1)+' 名救護員（含你）</p>'+
-      (e.practice?'<p>首次徵召將先在現場練習。完成教學後，傷患才會開始惡化，救援倒數也會同時啟動。</p>':
+      '<p><b>分派 '+(e.role==='triage'?'檢傷員':'現場急救員')+'</b> · '+(e.role==='triage'?'你是第一位到場的救護員。':'你與首批車組一起到場。')+
+      (e.reinforcementsAt?' 支援車組會陸續抵達。':'')+'</p>'+
+      (e.practice?'<p>首次徵召將先在現場練習。正式救援開始後，其餘車組才會抵達。</p>':
       '<p>全隊從救護車旁出發。靠近傷患處置，穩定後用擔架搬回救護車後送。</p>')+
-      '<div class="field-actions">'+fieldButton('以急救人員進場','begin','aid')+
-      (state.cert>=2?fieldButton('以檢傷員進場','begin','triage'):'')+'</div></div>';
+      '<div class="field-actions">'+fieldButton('以'+(e.role==='triage'?'檢傷員':'急救人員')+'進場','begin')+'</div></div>';
   } else if (e.status==='report') {
     const record=archiveFieldIncident(e);
     save();
@@ -262,11 +278,12 @@ function showIncident() {
     const evacuated=e.patients.filter(p=>p.evacuated).length;
     overlay.innerHTML=title+'<div class="field-panel"><h3>現場任務結算</h3><p>救援耗時 '+fieldTime(e.elapsed)+'</p><p>存活 '+alive+'／'+e.patients.length+' · 死亡 '+e.deaths+
       ' · 已後送 '+evacuated+' · 穩定待後送 '+(e.saves-evacuated)+' · 未穩定 '+pending+(e.triageStarted?' · 正確檢傷 '+e.correct:'')+'</p>'+
-      '<p>聲望 '+(e.score>=0?'+':'')+e.score+'。救援紀錄已寫入勤務紀錄。</p>'+
+      '<p>聲望 '+(e.score>=0?'+':'')+e.score+' · 個人有效行動 '+(e.contributions??0)+' 次。救援紀錄已寫入勤務紀錄。</p>'+
       (e.rating?'<p><b>救援表現優秀</b>'+(e.reward?' · 獲得 '+esc(e.reward):'')+'</p>':'')+fieldButton('繼續原行程','resume')+
       '<details class="field-record"><summary>查看逐名傷患詳情</summary>'+fieldRecordDetails(record)+'</details></div>';
   } else {
     overlay.innerHTML=title+'<div class="field-legend"><b id="field-role"></b><span>□ 傷患　● 救護員</span><span id="field-count"></span></div>'+
+      '<p id="field-arrivals" class="field-arrivals" aria-live="polite"></p>'+
       '<div id="field-coach" class="field-coach" aria-live="polite" hidden></div>'+
       '<div class="field-layout"><div class="field-map" id="field-map" aria-label="大量傷患現場圖" style="background-image:url(\''+sceneUrl('scenes/'+plan.scene+'.webp')+'\')">'+
       '<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M8 55 L8 15 L20 7 L84 7 L93 19 L93 49 L80 55 Z"/><path class="field-route" d="M50 55 V37 L28 22 M50 37 L75 20"/></svg>'+
@@ -285,6 +302,12 @@ function updateField() {
   $('field-clock').textContent='已經過 '+fieldTime(e.elapsed)+' · '+(e.practice?'教學中':'剩餘 '+Math.ceil(e.time)+' 秒');
   $('field-role').textContent=e.role==='triage'?'檢傷員 · 已掛牌 '+e.patients.filter(p=>p.marked!=null).length+'／'+e.patients.length:'現場急救員';
   $('field-count').textContent='已後送 '+e.patients.filter(p=>p.evacuated).length+'／'+e.patients.length+' · 死亡 '+e.deaths;
+  const waiting=e.npcs.filter(n=>(n.arrivalAt??0)>e.elapsed);
+  const arrivalText='到場 '+(e.npcs.length+1-waiting.length)+'／'+(e.npcs.length+1)+(waiting.length?
+    ' · 下一組支援 '+Math.ceil(waiting[0].arrivalAt-e.elapsed)+' 秒後抵達'+(e.practice?'（教學暫停）':''):
+    e.elapsed<fieldDeteriorationAt(e)?' · 全員到齊，傷況將在 '+Math.ceil(fieldDeteriorationAt(e)-e.elapsed)+' 秒後開始變化':' · 全員到齊');
+  const arrivalLine=$('field-arrivals');
+  if (arrivalLine.textContent!==arrivalText) arrivalLine.textContent=arrivalText;
   const map=$('field-map');
   const place=(selector,point)=>{const node=map.querySelector(selector);node.style.left=point.x+'%';node.style.top=point.y+'%';return node;};
   const near=nearestPatient(e);
@@ -388,7 +411,12 @@ function paintResponders(e) {
     node.style.left=point.x+'%';
     node.style.top=point.y+'%';
   };
-  e.npcs.forEach((n,i)=>place('[data-npc="'+i+'"]',n));
+  e.npcs.forEach((n,i)=>{
+    const node=map.querySelector('[data-npc="'+i+'"]');
+    const pending=(n.arrivalAt??0)>e.elapsed;
+    if (node.hidden!==pending) node.hidden=pending;
+    if (!pending) {node.style.left=n.x+'%';node.style.top=n.y+'%';}
+  });
   place('.field-player',e.player);
   const carriers=[{...e.player,carry:e.carry},...e.npcs];
   carriers.forEach(({carry,x,y})=>{
@@ -450,6 +478,7 @@ function fieldNpcOption(e,n,index) {
   return best;
 }
 function advanceFieldNpc(e,n,seconds) {
+  if ((n.arrivalAt??0)>e.elapsed) return;
   if (n.job) {
     const {index,slot}=n.job;
     const p=e.patients[index];
@@ -522,13 +551,18 @@ function tickIncident(now) {
     if (e.practice===1&&nearestPatient(e)===6) {e.practice=2;save();updateField();}
     paintFieldFrame(e,now);return;
   }
-  const previousSecond=Math.floor(e.elapsed);
+  const previousElapsed=e.elapsed;
+  const previousSecond=Math.floor(previousElapsed);
   const seconds=Math.min(elapsed,e.time);
-  e.elapsed+=seconds;e.time=Math.max(0,FIELD_TIME-e.elapsed);
+  e.elapsed+=seconds;e.time=Math.max(0,FIELD_TIME+(e.reinforcementsAt??0)-e.elapsed);
+  e.npcs.forEach(n=>{
+    if (n.arrivalAt>previousElapsed&&n.arrivalAt<=e.elapsed) e.message=NPCS[n.id].name+' 已抵達救護車後送點。';
+  });
+  const deterioration=Math.max(0,e.elapsed-Math.max(previousElapsed,fieldDeteriorationAt(e)));
   for (const [i,p] of e.patients.entries()) {
-    if (p.dead||p.done) continue;
+    if (p.dead||p.done||!deterioration) continue;
     const risk=openProblems(p).reduce((sum,problem)=>sum+FIELD_PROBLEMS[problem.key].risk,0);
-    p.hp-=seconds*(risk+(fieldSeverity(p)===2?.82:fieldSeverity(p)===1?.48:.17));
+    p.hp-=deterioration*(risk+(fieldSeverity(p)===2?.82:fieldSeverity(p)===1?.48:.17))*.8;
     if (p.hp<=0) {
       p.hp=0;p.dead=true;e.deaths++;e.message='傷患 '+(i+1)+' 已無生命反應。';
       recordFieldEvent(e,p,'現場','傷況惡化，死亡');
@@ -660,7 +694,8 @@ function finishFieldAction(e,p,job) {
     recordFieldEvent(e,p,state.name,fieldJobLabel(job)+' · '+definition.label+' · 成功');
   }
   else {
-    e.errors++;p.hp=Math.max(0,p.hp-9);gainSkill(skill,1);e.message='處置失敗 · '+definition.label+'。生命徵象惡化。';
+    const minimum=e.elapsed<fieldDeteriorationAt(e)?Math.min(1,p.hp):0;
+    e.errors++;p.hp=Math.max(minimum,p.hp-9);gainSkill(skill,1);e.message='處置失敗 · '+definition.label+'。生命徵象惡化。';
     recordFieldEvent(e,p,state.name,fieldJobLabel(job)+' · '+definition.label+' · 失敗，傷況惡化');
     if (!p.hp) {
       p.dead=true;e.deaths++;e.message='處置失敗，傷患已無生命反應。';
@@ -717,8 +752,6 @@ function mountIncidentControls() {
     if (!target||target.disabled||!state.incident) return;
     const action=target.dataset.field;
     if (action==='begin'&&state.incident.status==='brief') {
-      state.incident.role=target.dataset.value==='triage'&&state.cert>=2?'triage':'aid';
-      state.incident.triageStarted=state.incident.role==='triage';
       state.incident.status='live';save();showIncident();
     } else if (action==='resume') resumeAfterIncident();
     else if (target.dataset.patient!==undefined) attemptFieldAction('inspect',Number(target.dataset.patient));

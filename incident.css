@@ -6,6 +6,7 @@
 .field-clock{white-space:nowrap;font-size:clamp(11px,1.8vw,17px);color:#ffce9e;font-weight:800;font-variant-numeric:tabular-nums}
 .field-legend{font-size:12px;margin:5px 0;color:#c4d8e5}
 .field-legend b{color:#8ff9df}
+.field-arrivals{margin:0 0 5px;color:#b9dcec;font-size:12px}
 .field-map{position:relative;isolation:isolate;aspect-ratio:5/3;max-height:min(54dvh,500px);min-height:180px;background:#263f4e center / 100% 100% no-repeat;overflow:hidden;border:1px solid #7a9aab;border-radius:7px;touch-action:none}
 .field-map::before{content:'';position:absolute;inset:0;background:#08202a22;z-index:-1}
 .field-map svg{width:100%;height:100%;pointer-events:none;position:absolute;inset:0}
@@ -21,6 +22,7 @@
 .patient[data-tone="stable"]{background:#82d9f4}
 .patient[data-near="true"]{outline:2px solid white;outline-offset:2px;box-shadow:0 0 0 4px #174158aa}
 .field-responder{border-radius:50%;pointer-events:none}
+.field-responder[hidden]{display:none}
 .field-npc{background:#b7e9ff;border:2px solid #1f5873;z-index:1}
 .field-player{background:#70f3df;border:2px solid white;z-index:3;box-shadow:0 0 0 2px #113841b0}
 .field-ambulance{position:absolute;z-index:1;transform:translate(-50%,8px);pointer-events:none;white-space:nowrap;padding:3px 6px;border:1px solid #89dce7;border-radius:5px;background:#0c3040;color:#e4fcff;font-size:11px;font-weight:bold;box-shadow:0 1px 8px #00131c}
