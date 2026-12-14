@@ -73,7 +73,8 @@ function enterGame(name,run=null,slot=-1) {
   issueCompanyOrder();
   ensureCompanyTeam();
   closeDrawer();
-  if (state.weeklyBulletin) playWeekBulletin();
+  if (state.incident) showIncident();
+  else if (state.weeklyBulletin) playWeekBulletin();
   else if (state.pendingMove) playPlayerMove();
   else save();
 }

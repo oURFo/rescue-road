@@ -55,7 +55,8 @@ function playerMoveScene(move) {
 }
 
 function queuePlayerMove(action,value=null) {
-  if (state.pendingMove||state.weeklyBulletin||state.ending!==null) return;
+  if (state.pendingMove||state.weeklyBulletin||state.incident||state.ending!==null) return;
+  if (maybeIncident('move',[action,value])) return;
   const move={action,value,step:0};
   closeDrawer();
   state.pendingMove=move;

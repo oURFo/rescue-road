@@ -85,6 +85,7 @@ function startDuty(id) {
   const c=CASES[id];
   if (!c||!state.cert||!available()||!duties().includes(id)||state.cert<dutyRequirement(c)||
       state.completed.some(([week,caseId])=>week===state.week&&caseId===id)) return;
+  if (maybeIncident('duty',[id])) return;
   const bag=dutyBag(c);
   if (bag>=0&&!state.stock[bag]&&canRefill(bag)) {
     state.cash-=supplyCost(bag);
@@ -107,6 +108,7 @@ function startJob(cityShift=false) {
   if (!available()||tutorial&&tutorial.step!==0) return;
   const item=cityShift?currentOpportunity():null;
   if (cityShift&&(tutorial||item?.kind!=='job'||item.status!=='open')) return;
+  if (maybeIncident('job',[cityShift])) return;
   consume();
   state.active={kind:'job',stage:0,checks:[],cityKey:item?.key};
   teach(0);

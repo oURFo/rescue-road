@@ -35,7 +35,8 @@ function makeWeekBulletin(week,factionId) {
   ]};
 }
 function startWeekBulletin() {
-  if (state.weeklyBulletin||state.active||state.pendingMove||tutorial) return;
+  if (state.weeklyBulletin||state.active||state.pendingMove||state.incident||tutorial) return;
+  if (maybeIncident('week')) return;
   closeDrawer();
   state.weeklyBulletin=makeWeekBulletin(state.week,state.faction);
   playWeekBulletin();

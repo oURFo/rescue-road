@@ -9,6 +9,7 @@ const fresh = () => ({
   stock:[4,0,0],refill:true,equipment:false,gearOwned:[],equippedGear:[],contacts:null,companyTeam:null,squad:[],fleet:0,employees:0,policy:0,
   company:'東灣救護',season:0,streak:0,revenue:0,freelance:0,negative:0,errors:0,deaths:0,
   hospital:0,bind:0,attempt:null,active:null,weeklyBulletin:null,pendingMove:null,companyPlan:null,cityOpportunity:null,ending:null,completed:[],result:'',injury:0,
+  incident:null,incidentCount:0,incidentNextWeek:0,
   logs:[[1,'踏入民間救護圈。取得 EMT-1 前，可在 622 便利商店打工籌措學費。']]
 });
 let state = fresh();
@@ -37,7 +38,7 @@ const portrait = id => '<span class="portrait" aria-hidden="true" style="backgro
 const rel = id => state.links[id]||0;
 const level = id => state.skills[id]||0;
 const isWork = () => state.role>0&&state.cert>0;
-const available = () => state.ap>0 && !state.active && !state.weeklyBulletin && !state.pendingMove && state.ending===null;
+const available = () => state.ap>0 && !state.active && !state.incident && !state.weeklyBulletin && !state.pendingMove && state.ending===null;
 const factionName = () => state.faction===4?esc(state.company):FACTIONS[state.faction]?.[0]||'在野';
 const title = () => ['在野'+(state.cert?'救護員':'見習生'),'一般隊員','車組長','分部長','創辦人'][state.role];
 const npcCert = npc => state.partnerCert[npc.id]??npc.cert;
@@ -634,7 +635,7 @@ document.addEventListener('click',event=>{
   if (state.weeklyBulletin&&target?.dataset.bulletin&&!target.disabled) {
     bulletinControl(target.dataset.bulletin);return;
   }
-  if (!target||target.disabled||state.weeklyBulletin||state.pendingMove) return;
+  if (!target||target.disabled||state.incident||state.weeklyBulletin||state.pendingMove) return;
   if (!target.closest('#more') || target.dataset.open || target.dataset.action) $('more').open=false;
   if (target.dataset.open) {open(target.dataset.open);return;}
   const action=target.dataset.action,id=Number(target.dataset.value);
@@ -750,4 +751,5 @@ dialog.addEventListener('cancel',event=>{
   if (state.weeklyBulletin||state.pendingMove) event.preventDefault();
 });
 watchMobilePanel();
+mountIncidentControls();
 render();
