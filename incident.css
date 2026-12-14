@@ -23,6 +23,11 @@
 .field-responder{border-radius:50%;pointer-events:none}
 .field-npc{background:#b7e9ff;border:2px solid #1f5873;z-index:1}
 .field-player{background:#70f3df;border:2px solid white;z-index:3;box-shadow:0 0 0 2px #113841b0}
+.field-ambulance{position:absolute;z-index:1;transform:translate(-50%,8px);pointer-events:none;white-space:nowrap;padding:3px 6px;border:1px solid #89dce7;border-radius:5px;background:#0c3040;color:#e4fcff;font-size:11px;font-weight:bold;box-shadow:0 1px 8px #00131c}
+.field-ambulance b{color:#ff8982}
+.field-ambulance[data-ready="true"]{border-color:#ffcf76;box-shadow:0 0 10px #ffcf76}
+.patient[hidden]{display:none}
+.patient[data-carried="true"]{pointer-events:none;z-index:4;transform:translate(-50%,-50%) scale(.77);border-color:#defdff}
 .field-bottom{align-items:flex-start;margin-top:8px}
 .field-panel{padding:8px 0;color:#d9e7ef}
 .field-panel p{font-size:14px;margin:.2em 0}
