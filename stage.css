@@ -139,3 +139,6 @@ body[data-screen="home"] dialog[data-view="new-run"]{width:min(610px,calc(100% -
 .slot-player{display:flex;gap:7px;align-items:center}
 .slot-player .portrait{width:31px;height:31px;border-radius:5px}
 @media(max-width:410px){.creator-form{gap:11px}.creator-form .muted{font-size:13px}.creation-stat small{font-size:11px}.status-name strong{max-width:76px}.status-name small{font-size:11px}}
+.rescue-mark{width:42px;height:42px;display:block;flex:none}
+.top-tools{margin-left:auto}
+.auto-slot-title{display:block;color:var(--hud-accent);font-size:13px;margin-bottom:3px}

@@ -35,7 +35,7 @@ function save() {
   try {
     localStorage.setItem(RECOVERY_KEY,JSON.stringify({state,time:Date.now(),slot:activeSlot}));
   } catch {
-    $('top-tools').title='無法寫入瀏覽器暫存';
+    $('top-tools').title='無法寫入瀏覽器自動存檔';
   }
 }
 function closeDrawer() {
@@ -161,26 +161,27 @@ function slots(mode,returnTo='') {
   }
   if (writing && returnTo && returnTo!=='save-slots' && returnTo!=='save-confirm') saveReturn=returnTo;
   const rows=SLOT_KEYS.map((slot,i)=>{
-    const record=readProgress(slot);
+    const record=readProgress(i===0?RECOVERY_KEY:slot);
     const run=record?.state;
     const current=writing&&i===activeSlot?'　<span class="badge">目前欄位</span>':'';
     const info=run?'<div class="slot-player">'+portrait(run.avatar)+'<div><strong>'+esc(run.name)+'</strong>'+current+'<p>'+weekLabel(run.week)+' · '+CERT[run.cert]+' · '+saveDate(record.time)+'</p></div></div>':'<span class="muted">空白</span>';
-    return '<div class="slot-line"><span class="slot-id">'+String(i+1).padStart(2,'0')+'</span><div>'+info+'</div>'+
-      button(writing?'存檔':'讀取',writing?'write-slot':'read-slot',i,!writing&&!record)+'</div>';
+    return '<div class="slot-line"><span class="slot-id">'+String(i+1).padStart(2,'0')+'</span><div>'+
+      (i===0?'<strong class="auto-slot-title">自動存檔</strong>':'')+info+'</div>'+
+      (writing&&i===0?'<span class="badge">自動</span>':button(writing?'存檔':'讀取',writing?'write-slot':'read-slot',i,!writing&&!record))+'</div>';
   }).join('');
   let recovery='';
   if (!writing) {
-    const draft=readProgress(RECOVERY_KEY);
+    const oldSlot=readProgress(SLOT_KEYS[0]);
     const legacy=readProgress('rescue-road-v1');
-    if (draft || legacy) recovery='<details class="recovery"><summary>暫存與舊版進度</summary><div class="list">'+
-      (draft?row('上次遊戲暫存',esc(draft.state.name)+' · '+weekLabel(draft.state.week),button('繼續暫存','read-recovery',0)):'')+
+    if (oldSlot || legacy) recovery='<details class="recovery"><summary>舊版存檔</summary><div class="list">'+
+      (oldSlot?row('舊版第一格',esc(oldSlot.state.name)+' · '+weekLabel(oldSlot.state.week),button('讀取舊第一格','read-recovery',2)):'')+
       (legacy?row('舊版自動存檔',esc(legacy.state.name)+' · '+weekLabel(legacy.state.week),button('讀取舊版','read-recovery',1)):'')+'</div></details>';
   }
-  view(writing?'save-slots':'load-slots',writing?'存檔':'讀取存檔','<p class="storage-note">五個欄位儲存在目前的瀏覽器。'+(writing?'即使正在出勤或考試，也可從當前階段存檔。':'')+'</p>'+
+  view(writing?'save-slots':'load-slots',writing?'存檔':'讀取存檔','<p class="storage-note">第 1 格保存最新進度，第 2–5 格可手動存檔。所有進度儲存在目前的瀏覽器。</p>'+
     '<div class="slot-list">'+rows+'</div>'+recovery+(writing?button('返回','save-back'):''));
 }
 function writeSlot(id) {
-  if (!SLOT_KEYS[id]||tutorial||screen!=='game') return;
+  if (id<1||!SLOT_KEYS[id]||tutorial||screen!=='game') return;
   try {
     localStorage.setItem(SLOT_KEYS[id],JSON.stringify({state,time:Date.now(),slot:id}));
   } catch {
@@ -194,6 +195,7 @@ function writeSlot(id) {
   slots('save');
 }
 function requestSlot(id) {
+  if (id<1||!SLOT_KEYS[id]) return;
   const record=readProgress(SLOT_KEYS[id]);
   if (!record) return writeSlot(id);
   confirmationSlot=id;
@@ -201,14 +203,14 @@ function requestSlot(id) {
     '<div class="action-line">'+button('確認覆寫','confirm-slot','',false,'primary')+button('返回選擇','save-slots')+'</div>');
 }
 function loadSlot(id) {
-  const record=readProgress(SLOT_KEYS[id]);
+  const record=readProgress(id===0?RECOVERY_KEY:SLOT_KEYS[id]);
   if (!record) return;
-  enterGame(record.state.name,record.state,id);
-  toast('已讀取欄位 '+(id+1));
+  enterGame(record.state.name,record.state,id===0?(record.slot>=1?record.slot:-1):id);
+  toast(id===0?'已讀取自動存檔':'已讀取欄位 '+(id+1));
 }
-function resumeRecovery(legacy) {
-  const record=readProgress(legacy?'rescue-road-v1':RECOVERY_KEY);
-  if (record) enterGame(record.state.name,record.state,record.slot);
+function resumeRecovery(id) {
+  const record=readProgress(id===2?SLOT_KEYS[0]:'rescue-road-v1');
+  if (record) enterGame(record.state.name,record.state);
 }
 function returnFromSave() {
   const previous=saveReturn;
@@ -253,6 +255,7 @@ function render() {
   $('home-screen').hidden=screen!=='home';
   $('play-screen').hidden=screen!=='game';
   $('top-tools').hidden=screen!=='game';
+  $('home-brand').hidden=screen!=='home';
   const scene=currentScene();
   const image=EMBEDDED_SCENES[scene.image]??scene.image;
   const fallback=EMBEDDED_SCENES['hero.webp']??'hero.webp';

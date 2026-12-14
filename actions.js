@@ -22,6 +22,10 @@ function trainingFee(skill=null) {
 }
 
 function playerMoveScene(move) {
+  if (move.action==='city-visit') {
+    const item=currentOpportunity();
+    return {title:item.title,steps:['赴約報到','觀摩演練','整理筆記'],images:['training-class',item.image,'training-review']};
+  }
   if (move.action==='train'||move.action==='skill') {
     const skill=move.action==='skill'?move.value:null;
     const attribute=skill===null?move.value:SKILLS[skill][2];
@@ -86,6 +90,7 @@ function settlePlayerMove(move) {
   if (action==='train') train(value);
   else if (action==='skill') train(SKILLS[value][2],value);
   else if (action==='rest') rest();
+  else if (action==='city-visit') finishCityVisit();
   else if (action==='social') social(value);
   else if (action==='start-exam') startExam();
   else if (action==='exam-choice') gradeExam(value);

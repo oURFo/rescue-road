@@ -25,10 +25,13 @@ function makeWeekBulletin(week,factionId) {
   const duty=CITY_DUTIES[companyId];
   const dutyVariant=(Math.floor((week-1)/companies.length)%2)*2;
   const [alert,message,update,followUp,image]=CITY_ALERTS[(week-1)%CITY_ALERTS.length];
-  return {week,index:0,events:[
+  const offer=cityOpportunityForWeek(week+1);
+  const upcoming=CITY_OPPORTUNITIES.find(item=>item.key===offer?.key);
+  return {week,index:0,offer,events:[
     {kind:'勤務回報',title:FACTIONS[companyId][0]+duty[dutyVariant],detail:duty[dutyVariant+1],image:duty[4]},
-    {kind:'支援通報',title:alert,detail:message,image},
-    {kind:'調度更新',title:update,detail:followUp,image}
+    opportunityFeedback()??{kind:'支援通報',title:alert,detail:message,image},
+    upcoming?{kind:'下週限時機會',title:upcoming.title,detail:upcoming.notice+' 下週開放 · '+upcoming.benefit+'。',image:upcoming.image}:
+      {kind:'調度更新',title:update,detail:followUp,image}
   ]};
 }
 function startWeekBulletin() {
@@ -52,18 +55,31 @@ function playWeekBulletin() {
     '<div class="bulletin-story"><p><time>'+stamp+'</time><span>'+current.kind+'</span></p><h3>'+esc(current.title)+'</h3>'+
     '<p>'+esc(current.detail)+'</p></div></article>'+
     '<ol class="bulletin-list" aria-label="本週已播報事件">'+status+'</ol>'+
-    '<p class="bulletin-wait">播報結束後進入下一週。</p>');
+    '<div class="bulletin-controls"><button data-bulletin="previous"'+(index?'':' disabled')+'>上一則</button>'+
+    '<button data-bulletin="pause">'+(bulletin.paused?'繼續自動播放':'暫停')+'</button>'+
+    '<button data-bulletin="next" class="primary">'+(index+1<events.length?'下一則':'進入下週')+'</button></div>');
   save();
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  weeklyTimer=setTimeout(()=>{
-    if (state.weeklyBulletin!==bulletin||drawer!=='week-bulletin') return;
-    if (index+1<events.length) {
-      bulletin.index++;
-      playWeekBulletin();
+  if (!bulletin.paused) {
+    weeklyTimer=setTimeout(()=>{
+      if (state.weeklyBulletin===bulletin&&drawer==='week-bulletin') bulletinControl('next');
+    },Math.max(5500,current.detail.length*95));
+  }
+}
+function bulletinControl(action) {
+  const bulletin=state.weeklyBulletin;
+  if (!bulletin||drawer!=='week-bulletin') return;
+  if (action==='pause') bulletin.paused=!bulletin.paused;
+  if (action==='previous') bulletin.index=Math.max(0,bulletin.index-1);
+  if (action==='next') {
+    if (bulletin.index+1===bulletin.events.length) {
+      clearTimeout(weeklyTimer);
+      bulletin.events.forEach((event,i)=>log('[城市通報] '+CITY_STAMPS[i]+' '+event.title+'。'+event.detail));
+      state.cityOpportunity=bulletin.offer??cityOpportunityForWeek(bulletin.week+1);
+      state.weeklyBulletin=null;
+      advanceWeek();
       return;
     }
-    events.forEach((event,i)=>log('[城市通報] '+CITY_STAMPS[i]+' '+event.title+'。'+event.detail));
-    state.weeklyBulletin=null;
-    advanceWeek();
-  },reduced?1000:1450);
+    bulletin.index++;
+  }
+  playWeekBulletin();
 }

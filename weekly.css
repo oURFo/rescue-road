@@ -18,3 +18,11 @@ dialog[data-view="week-bulletin"]::backdrop{background:#05112061}
 @keyframes bulletin-enter{from{opacity:.2;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:650px){body[data-screen="game"] dialog[data-view="week-bulletin"]{inset:auto var(--safe) 69px;width:calc(100vw - 2 * var(--safe));max-height:min(41dvh,calc(50dvh - 111px))}.bulletin-card img{display:none}.bulletin-story h3{font-size:16px}.bulletin-story p{font-size:13px}}
 @media(prefers-reduced-motion:reduce){.bulletin-card{animation:none}}
+.bulletin-controls{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bulletin-controls button{flex:1;padding:5px 8px;font-size:13px;white-space:nowrap}
+@media(max-width:650px){
+  .bulletin-controls{gap:4px}
+  .bulletin-controls button{font-size:12px}
+  .bulletin-list{display:none}
+  body[data-screen="game"] dialog[data-view="week-bulletin"]{max-height:min(46dvh,calc(100dvh - 148px))}
+}

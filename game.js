@@ -8,7 +8,7 @@ const fresh = () => ({
   skills:{0:1,7:1},xp:{},links:{},partnerXP:{},partnerCert:{},graduates:0,
   stock:[4,0,0],refill:true,equipment:false,squad:[],fleet:0,employees:0,policy:0,
   company:'東灣救護',season:0,streak:0,revenue:0,freelance:0,negative:0,errors:0,deaths:0,
-  hospital:0,bind:0,attempt:null,active:null,weeklyBulletin:null,pendingMove:null,companyPlan:null,ending:null,completed:[],result:'',injury:0,
+  hospital:0,bind:0,attempt:null,active:null,weeklyBulletin:null,pendingMove:null,companyPlan:null,cityOpportunity:null,ending:null,completed:[],result:'',injury:0,
   logs:[[1,'踏入民間救護圈。取得 EMT-1 前，可在 622 便利商店打工籌措學費。']]
 });
 let state = fresh();
@@ -94,8 +94,10 @@ function duties() {
   if (!state.cert) return [];
   const order=currentCompanyOrder();
   const chosen = order&&order.status!=='excused'?[order.id]:[];
+  const city=currentOpportunity();
+  if (city?.kind==='duty'&&dutyRequirement(CASES[city.caseId])<=state.cert) chosen.push(city.caseId);
   for (let category=0;category<GROUPS.length;category++) {
-    const entries=CASES.map((c,id)=>({c,id})).filter(({c})=>c[2]===category && c[4]<=state.cert);
+    const entries=CASES.slice(0,normalCaseCount).map((c,id)=>({c,id})).filter(({c})=>c[2]===category && c[4]<=state.cert);
     const index=(state.week+category-1)%entries.length;
     chosen.push(entries[index].id);
     const urgent=entries.find(({c})=>c[3]===2 && c[4]===state.cert);
@@ -116,6 +118,7 @@ function dispatch() {
   const options='<label>勤務搭檔 <select id="partner"><option value="-1">派遣站輪值搭檔</option>'+
     partners.map(n=>'<option value="'+n.id+'"'+(picked===n.id?' selected':'')+'>'+n.name+' · '+CERT[npcCert(n)]+'</option>').join('')+'</select></label>';
   const order=currentCompanyOrder();
+  const city=currentOpportunity();
   const cases=duties().sort((a,b)=>Number(b===order?.id)-Number(a===order?.id)||
     Number(CASES[b][2]===FACTIONS[state.faction]?.[5])-Number(CASES[a][2]===FACTIONS[state.faction]?.[5]));
   const partner=selectedPartner();
@@ -126,16 +129,18 @@ function dispatch() {
     cases.map(id=>{
       const c=CASES[id];
       const done=state.completed.some(([w,cid])=>w===state.week&&cid===id);
-      const label=order&&order.status!=='excused'&&order.id===id?' <span class="badge company-required">公司指派</span>':'';
+      const label=order&&order.status!=='excused'&&order.id===id?' <span class="badge company-required">公司指派</span>':
+        city?.caseId===id?' <span class="badge company-required">本週限定</span>':'';
       return row(c[0]+label+'　'+tier(c[3])+' '+difficultyBadge(dutyDifficulty(c,id,partner)),
         GROUPS[c[2]]+' · '+c[1]+' · 基準 '+money(dutyBase(c)),button(done?'已出勤':'選擇勤務','prepare',id,done||!available()||state.cert<dutyRequirement(c)));
     }).join('')+'</div>'+
     (locked.length?'<details class="recovery"><summary>需更高證照的勤務</summary><div class="list">'+
       locked.map(c=>row(c[0]+'　'+difficultyBadge(4),'需 '+CERT[dutyRequirement(c)]+' 證照')).join('')+'</div></details>':'')+
-    (tutorial?'':'<div class="action-line">'+openButton('622 便利商店打工','job')+'</div>'));
+    (tutorial?'':'<div class="action-line">'+opportunityLink()+openButton('622 便利商店打工','job')+'</div>'));
 }
 function prepare(id) {
   if (!state.cert) return partTimeView();
+  if (!duties().includes(id)) return dispatch();
   const c=CASES[id];
   const partner=selectedPartner();
   const bag=dutyBag(c);
@@ -143,6 +148,7 @@ function prepare(id) {
   const refill=restock&&canRefill(bag);
   view('prepare',c[0],'<p>'+tier(c[3])+'　'+difficultyBadge(dutyDifficulty(c,id,partner))+'　'+c[1]+'</p>'+
     (currentCompanyOrder()?.id===id?row('公司指派','須於本週內完成，勤務品質將列入月底考核。'):'')+
+    (currentOpportunity()?.caseId===id?row('限時支援',currentOpportunity().benefit):'')+
     row('勤務搭檔',partner?partner.name+' · '+CERT[npcCert(partner)]:'派遣站輪值搭檔')+
     row('勤務補給',bag<0?'常備器材':BAGS[bag]+' · '+(restock?(refill?'出勤時補貨 '+money(supplyCost(bag)):'庫存不足，處置檢定會扣分'):'庫存 '+state.stock[bag]))+
     row('基準報酬',money(dutyBase(c))+' · 依結果發放 100%、75% 或 10%')+
@@ -186,6 +192,8 @@ function finishDuty(a) {
   consume(0,Math.max(8,18+c[3]*6-Math.floor((state.stats[2]+level(20)*3)/8)));
   state.completed.push([state.week,a.id,result.label]);
   creditCompanyOrder(a.id,successful);
+  const city=currentOpportunity();
+  const cityResult=city?.caseId===a.id?settleOpportunity(city,successful):'';
   const report=c[0]+' · '+result.label+' · '+(state.role>=3?'分部認列 ':'收入 ')+money(amount)+' · 聲望 +'+reputation;
   state.result=report;
   state.lastDuty=a.id;
@@ -197,7 +205,7 @@ function finishDuty(a) {
     playbackMarkup(a,'勤務結算','scenes/depot.webp','勤務結算','',DUTY_STAGES,true)+
     '<div class="playback-reward"><strong class="'+result.tone+'">'+result.label+' · '+result.percent+'%</strong><b>'+money(amount)+'</b></div>'+
     '<p class="storage-note">'+(state.role>=3?'分部認列 · ':'')+'聲望 +'+reputation+' · 剩餘行動力 '+state.ap+' / 3</p>'+
-    ticketLog(a.checks,3)+(promotion?'<p>'+promotion+'</p>':'')+'<div class="action-line">'+
+    ticketLog(a.checks,3)+(cityResult?'<p>'+esc(cityResult)+'</p>':'')+(promotion?'<p>'+promotion+'</p>':'')+'<div class="action-line">'+
     (tutorial?'':openButton('返回派遣板','dispatch'))+button('回到總覽','close','',false,'primary')+'</div>');
 }
 function trainView() {
@@ -565,7 +573,8 @@ function advanceWeek() {
   const order=issueCompanyOrder();
   closeDrawer();
   save();
-  toast('已進入'+weekLabel(state.week)+(order?.status==='pending'?' · 新指派：'+CASES[order.id][0]:''));
+  toast('已進入'+weekLabel(state.week)+(currentOpportunity()?' · 限時機會：'+currentOpportunity().title:
+    order?.status==='pending'?' · 新指派：'+CASES[order.id][0]:''));
 }
 function manual() {
   view('manual','急救手冊','<p class="muted">遊戲內技能圖鑑。勤務請依角色證照、可用補給與現場分工選擇。</p>'+
@@ -586,6 +595,7 @@ function open(name) {
     return;
   }
   const views={
+    'city-opportunity':opportunityView,
     dispatch,job:partTimeView,train:trainView,people,rest:restView,exam:examView,career,manual,profile,ending:showEnding,
     'new-run':newRun,'load-slots':()=>slots('load'),'save-slots':()=>slots('save',drawer),
     logs:()=>view('logs','勤務紀錄','<div class="list">'+logLines(120)+'</div>')
@@ -594,6 +604,9 @@ function open(name) {
 }
 document.addEventListener('click',event=>{
   const target=event.target.closest('button');
+  if (state.weeklyBulletin&&target?.dataset.bulletin&&!target.disabled) {
+    bulletinControl(target.dataset.bulletin);return;
+  }
   if (!target||target.disabled||state.weeklyBulletin||state.pendingMove) return;
   if (!target.closest('#more') || target.dataset.open || target.dataset.action) $('more').open=false;
   if (target.dataset.open) {open(target.dataset.open);return;}
@@ -623,12 +636,16 @@ document.addEventListener('click',event=>{
     case 'save-slots':slots('save');return;
     case 'save-back':returnFromSave();return;
     case 'read-slot':loadSlot(id);return;
-    case 'read-recovery':resumeRecovery(id===1);return;
+    case 'read-recovery':resumeRecovery(id);return;
     case 'next':nextWeek();break;
     case 'end-assigned-week':startWeekBulletin();break;
     case 'prepare':prepare(id);return;
     case 'start-duty':startDuty(id);break;
     case 'start-job':startJob();break;
+    case 'city-job':startJob(true);break;
+    case 'city-visit':
+      if (!tutorial&&available()&&currentOpportunity()?.kind==='visit'&&currentOpportunity().status==='open') queuePlayerMove('city-visit');
+      return;
     case 'start-exam':case 'exam-choice':case 'train':case 'social':case 'rest':
       queuePlayerMove(action,id);return;
     case 'skill':queuePlayerMove(action,Number($('skill-select').value));return;

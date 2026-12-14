@@ -98,12 +98,14 @@ function partTimeView() {
     '<p>'+(!state.cert?'取得 EMT-1 前，救護派遣尚未開放。可在便利商店領取薪資。':'整理貨架、支援結帳，再交班領薪。')+'</p>'+
     row('固定薪資',money(JOB_WAGE)+' · 行動力 1 點 · 精力 '+JOB_ENERGY+' 點')+
     '<div class="action-line">'+button('開始打工','start-job','',!available()||Boolean(tutorial&&tutorial.step!==0),'primary')+
-    (state.cert?openButton('查看派遣','dispatch'):'')+'</div>');
+    (state.cert?openButton('查看派遣','dispatch'):'')+opportunityLink()+'</div>');
 }
-function startJob() {
+function startJob(cityShift=false) {
   if (!available()||tutorial&&tutorial.step!==0) return;
+  const item=cityShift?currentOpportunity():null;
+  if (cityShift&&(tutorial||item?.kind!=='job'||item.status!=='open')) return;
   consume();
-  state.active={kind:'job',stage:0,checks:[]};
+  state.active={kind:'job',stage:0,checks:[],cityKey:item?.key};
   teach(0);
   openPlayback();
 }
@@ -194,12 +196,14 @@ function finishJob(a) {
   state.active=null;
   consume(0,JOB_ENERGY);
   state.cash+=JOB_WAGE;
+  const item=currentOpportunity();
+  const bonus=item?.key===a.cityKey&&a.cityKey&&settleOpportunity(item,true)?item.extra:0;
   teach(1);
   log('622 便利商店打工 · 領取 '+money(JOB_WAGE));
   save();
   const stages=JOB_STAGES.map(stage=>stage[0]);
   view('job-report','打工結算',
     playbackMarkup(a,'打工結算','scenes/store-3.webp','班次完成','',stages,true)+
-    '<div class="playback-reward"><strong>領取薪資</strong><b>'+money(JOB_WAGE)+'</b></div>'+
+    '<div class="playback-reward"><strong>領取薪資</strong><b>'+money(JOB_WAGE+bonus)+'</b></div>'+
     ticketLog(a.checks,3,true)+'<div class="action-line">'+button('回到勤務站','close','',false,'primary')+'</div>');
 }

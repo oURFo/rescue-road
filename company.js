@@ -19,7 +19,7 @@ function issueCompanyOrder() {
   const existing=plan.weeks.find(order=>order.week===state.week);
   if (existing) return existing;
   const group=FACTIONS[state.faction][5];
-  const eligible=CASES.map((c,id)=>({c,id})).filter(({c})=>c[2]===group&&dutyRequirement(c)<=state.cert);
+  const eligible=CASES.slice(0,normalCaseCount).map((c,id)=>({c,id})).filter(({c})=>c[2]===group&&dutyRequirement(c)<=state.cert);
   const unplayed=eligible.filter(({id})=>!state.completed.some(([w,caseId])=>w===state.week&&id===caseId));
   const pool=unplayed.length?unplayed:eligible;
   const selected=pool[(state.week-1)%pool.length];
