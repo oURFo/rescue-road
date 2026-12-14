@@ -16,7 +16,11 @@ const GEAR=[
  ['沈硯的「第一眼」初評套組',2,1,'factory',[0,0,0,0],0,'沿用沈硯帶新人時的初評筆記。'],
  ['「負重天使」搬運腰帶',0,1,'clinic',[0,0,0,0],20,'為狹窄樓梯與長距離搬運設計。'],
  ['林雅筑的「一句到位」交班終端',3,1,'race',[0,0,0,0],21,'收錄林雅筑整理的交班摘要格式。'],
- ['「引路天使」檢傷圖板',2,2,'bridge',[0,0,0,0],23,'大型演練時用來標記分流與車組位置。']
+ ['「引路天使」檢傷圖板',2,2,'bridge',[0,0,0,0],23,'大型演練時用來標記分流與車組位置。'],
+ ['林雅筑的「逆風」救援外套',0,1,'incident',[1,4,3,0],null,'她在多車事故支援勤務常穿的外套。'],
+ ['余子晴的「踏浪」救援靴',1,1,'incident',[0,2,6,0],null,'潮濕月台和積水道路值勤時的常備鞋具。'],
+ ['沈硯的「止流」創傷工具組',2,2,'incident',[0,0,0,0],1,'沈硯為大量傷患勤務整理的創傷工具組。'],
+ ['「回聲天使」多組通訊耳機',3,2,'incident',[1,3,0,5],null,'協助現場救護員、檢傷員與後送點保持聯繫。']
 ];
 let gearTab='owned';
 function equippedGear() {
@@ -36,16 +40,25 @@ function gearEffect(gear) {
   return gear[4].map((gain,id)=>gain?STATS[id]+' +'+gain:'').filter(Boolean).join(' · ');
 }
 function grantGear(source) {
+  return awardGear(GEAR.flatMap((gear,id)=>gear[3]===source?[id]:[]));
+}
+function awardGear(ids) {
   const owned=(state.gearOwned ??= []);
   const rewards=[];
-  GEAR.forEach((gear,id)=>{
-    if (gear[3]===source&&!owned.includes(id)) {
+  ids.forEach(id=>{
+    if (!owned.includes(id)) {
       owned.push(id);
-      rewards.push(gear[0]);
+      rewards.push(GEAR[id][0]);
     }
   });
   if (rewards.length) log('取得裝備：'+rewards.join('、')+'。');
   return rewards;
+}
+function grantIncidentGear() {
+  const candidates=GEAR.flatMap((gear,id)=>gear[3]==='incident'&&gear[2]<=state.cert&&!state.gearOwned?.includes(id)?[id]:[]);
+  if (!candidates.length||Math.random()>=.08) return null;
+  const [reward]=awardGear([candidates[Math.floor(Math.random()*candidates.length)]]);
+  return reward;
 }
 function grantCareerGear() {
   return Array.from({length:state.cert+1},(_,cert)=>grantGear(cert)).flat();
@@ -53,6 +66,7 @@ function grantCareerGear() {
 function gearSource(gear) {
   const source=gear[3];
   if (source===0) return '見習配發';
+  if (source==='incident') return '突發事件表現優秀時低機率獲得';
   if (Number.isInteger(source)) return CERT[source]+' 取得後配發';
   return '完成限時勤務：'+CITY_OPPORTUNITIES.find(item=>item.key===source).title;
 }
@@ -64,7 +78,7 @@ function gearView() {
   const stock=catalog?GEAR.map((_,i)=>i):owned;
   const loadout=GEAR_SLOTS.map((slot,i)=>slot+' '+(GEAR[equipped[i]]?.[0]??'空')).join(' ／ ');
   view('gear','個人裝備',
-    '<p>裝備由職涯進度與限時勤務發放。每類可穿戴一件。</p>'+
+    '<p>裝備由職涯進度、限時勤務與突發事件發放。每類可穿戴一件。</p>'+
     '<p class="muted">'+loadout+'</p>'+
     '<p class="muted">'+STATS.map((name,i)=>name+' '+state.stats[i]+(gearStatBonus(i)?' → '+effectiveStat(i):'')).join(' ／ ')+'</p>'+
     '<div class="action-line">'+button('我的裝備','gear-owned','',!catalog)+button('取得方式','gear-catalog','',catalog)+'</div>'+

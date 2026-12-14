@@ -3,7 +3,19 @@ const INCIDENTS=[
   {name:'東灣快速道路連環事故',scene:'mass-road',kind:'道路事故',desc:'快速道路多車事故。救護車組在封鎖線外集結。',aid:3,count:9,spots:[[17,20],[32,24],[49,17],[70,26],[85,34],[23,52],[47,60],[68,69],[83,75]]},
   {name:'海港展演館人群推擠事故',scene:'mass-arena',kind:'場館事故',desc:'散場通道壅塞，主辦方已開放廣場供救援。',aid:2,count:7,spots:[[18,54],[29,27],[43,44],[52,18],[64,62],[73,32],[87,57]]},
   {name:'臨海工業區裝卸平台事故',scene:'mass-industry',kind:'工安事故',desc:'裝卸平台局部倒塌，工安已隔離危險區。',aid:1,count:5,spots:[[21,29],[37,25],[49,53],[69,37],[82,64]]},
-  {name:'北渠轉運站淹水撤離事故',scene:'mass-flood',kind:'撤離事故',desc:'積水阻斷轉運站出口，救護隊在可通行區接應。',aid:3,count:10,spots:[[18,20],[35,18],[53,19],[79,26],[29,40],[57,42],[80,48],[18,67],[43,73],[71,70]]}
+  {name:'北渠轉運站淹水撤離事故',scene:'mass-flood',kind:'撤離事故',desc:'積水阻斷轉運站出口，救護隊在可通行區接應。',aid:3,count:10,spots:[[18,20],[35,18],[53,19],[79,26],[29,40],[57,42],[80,48],[18,67],[43,73],[71,70]]},
+  {name:'西堤高架遊覽車追撞',scene:'mass-road',kind:'道路事故',desc:'遊覽車乘客分散在匝道出口，幾名乘客仍困在車旁。救護車由下匝道接應。',aid:3,count:10,
+    spots:[[14,23],[30,18],[59,21],[80,22],[85,43],[21,50],[40,54],[59,58],[73,70],[30,75]],
+    profiles:[9,3,7,6,4,1,2,8,5,0],hp:[38,52,32,62,80,72,40,75,54,46]},
+  {name:'濱海運動會觀眾席坍塌',scene:'mass-arena',kind:'場館事故',desc:'臨時看台倒塌，傷患分散在看台出口和廣場中央。救護車在廣場入口集結。',aid:2,count:8,
+    spots:[[20,20],[36,31],[65,19],[83,32],[21,50],[48,48],[70,61],[35,69]],
+    profiles:[6,4,0,1,3,8,5,7],hp:[56,65,33,78,60,72,44,38]},
+  {name:'東港冷鏈倉庫貨架倒塌',scene:'mass-industry',kind:'工安事故',desc:'冷鏈倉庫內的貨架倒塌，工安人員已清出通道。多名作業員有外傷或受困。',aid:2,count:6,
+    spots:[[19,23],[42,23],[73,26],[22,60],[61,48],[77,67]],
+    profiles:[3,4,0,6,2,9],hp:[50,69,34,65,43,51]},
+  {name:'南岸渡船碼頭撤離事故',scene:'mass-flood',kind:'撤離事故',desc:'暴雨淹進候船區。撤離時多名旅客滑倒或受困，救護車由碼頭聯外道路進場。',aid:3,count:9,
+    spots:[[13,24],[33,19],[52,27],[83,28],[19,48],[43,50],[63,45],[32,71],[73,66]],
+    profiles:[9,5,4,7,8,3,0,1,6],hp:[47,39,70,37,82,55,44,65,68]}
 ];
 const FIELD_PROBLEMS={
   abdomen:{label:'左腹部出血',skills:[1],risk:.24},
@@ -52,8 +64,10 @@ function maybeIncident(action,args=[]) {
   if (skipIncident||screen!=='game'||tutorial||state.cert<1||state.active||state.incident||state.ending!==null||
       state.weeklyBulletin||state.pendingMove||state.hospital||state.week>=240) return false;
   const first=state.incidentCount===0;
-  if (state.week<(state.incidentNextWeek??0)||(!(first&&action==='week')&&Math.random()>=.1)) return false;
-  const template=state.incidentCount%INCIDENTS.length;
+  const nextWeek=state.incidentNextWeek??0;
+  const scheduled=action==='week'&&(first||state.week>=nextWeek+2);
+  if (state.week<nextWeek||(!scheduled&&Math.random()>=.1)) return false;
+  const template=drawIncidentTemplate(first);
   const plan=INCIDENTS[template];
   const fixed=state.companyTeam?.members??[];
   const pool=[...new Set([...fixed,...NPCS.filter(n=>!n.chief&&npcCert(n)>=1).map(n=>n.id)])];
@@ -63,13 +77,24 @@ function maybeIncident(action,args=[]) {
   state.incidentNextWeek=state.week+3;
   state.incident={
     template, status:'brief', role:'aid', practice:first?1:0, resume:{action,args}, time:FIELD_TIME,elapsed:0, player:{...FIELD_AMBULANCE},
-    patients:plan.spots.map(([x,y],i)=>({x,y,hp:FIELD_INITIAL_HP[i],
+    patients:plan.spots.map(([x,y],i)=>({x,y,hp:plan.hp?.[i]??FIELD_INITIAL_HP[i],
       marked:null,done:false,dead:false})),
     npcs:members.map((id,i)=>({id,x:FIELD_AMBULANCE.x+(i-1)*8,y:FIELD_AMBULANCE.y-6,target:null})),
-    saves:0,deaths:0,correct:0,errors:0,score:0,message:'等待部署。'
+    saves:0,deaths:0,correct:0,errors:0,contributions:0,score:0,message:'等待部署。'
   };
   closeDrawer();save();showIncident();
   return true;
+}
+function drawIncidentTemplate(first) {
+  const last=state.lastIncidentTemplate??INCIDENTS.findIndex(plan=>plan.name===state.incidentArchive?.[0]?.name);
+  if (!state.incidentDeck?.length) {
+    state.incidentDeck=INCIDENTS.map((_,index)=>index).filter(index=>!first||index!==0);
+  }
+  const available=state.incidentDeck.filter(index=>index!==last);
+  const template=first?0:available.length?available[Math.floor(Math.random()*available.length)]:state.incidentDeck[0];
+  if (!first) state.incidentDeck.splice(state.incidentDeck.indexOf(template),1);
+  state.lastIncidentTemplate=template;
+  return template;
 }
 function distance(a,b) {
   return Math.hypot(a.x-b.x,(a.y-b.y)*.65);
@@ -78,7 +103,8 @@ function fieldSeverity(p) {
   return p.dead?3:p.hp<40?2:p.hp<68?1:0;
 }
 function fieldProfile(e,index) {
-  return FIELD_PROFILES[index===6?6:(index+e.template*2)%FIELD_PROFILES.length];
+  const profile=INCIDENTS[e.template].profiles?.[index]??(index===6?6:(index+e.template*2)%FIELD_PROFILES.length);
+  return FIELD_PROFILES[profile];
 }
 function openProblems(p) {
   return p.problems.filter(problem=>!problem.resolved);
@@ -110,7 +136,7 @@ function initFieldHistory(e) {
     const profile=fieldProfile(e,i);
     p.problems??=profile.problems.map(key=>({key,resolved:p.done}));
     if (p.initial) return;
-    const initial={hp:FIELD_INITIAL_HP[i],problems:profile.problems.map(key=>({key,resolved:false}))};
+    const initial={hp:INCIDENTS[e.template].hp?.[i]??FIELD_INITIAL_HP[i],problems:profile.problems.map(key=>({key,resolved:false}))};
     p.initial={response:fieldResponse(initial,profile),vitals:fieldVitals(initial).map(v=>v.value),
       problems:profile.problems.map(key=>FIELD_PROBLEMS[key].label)};
     p.historyPartial=e.elapsed>0||p.marked!=null||p.done||p.dead;
@@ -124,7 +150,7 @@ function archiveFieldIncident(e) {
   const archive=state.incidentArchive??=[];
   const existing=archive.find(record=>record.id===state.incidentCount);
   if (existing) return existing;
-  const record={id:state.incidentCount,name:INCIDENTS[e.template].name,week:state.week,elapsed:e.elapsed,
+  const record={id:state.incidentCount,name:INCIDENTS[e.template].name,week:state.week,elapsed:e.elapsed,rating:e.rating,reward:e.reward,
     patients:e.patients.map(p=>({initial:p.initial,events:p.history??[],partial:p.historyPartial,complaint:p.complaint,
       marked:p.marked,outcome:p.evacuated?'已後送':p.dead?'死亡':p.done?'穩定待後送':'未穩定',
       pending:p.problems.filter(problem=>!problem.resolved).map(problem=>FIELD_PROBLEMS[problem.key].label)}))};
@@ -149,7 +175,8 @@ function fieldIncidentArchive() {
   if (!archive.length) return '';
   return '<section class="field-archive"><h3>突發事件詳情</h3>'+archive.map(record=>
     '<details class="field-record"><summary>第 '+record.week+' 週 · '+esc(record.name)+' · '+fieldTime(record.elapsed)+
-    '</summary>'+fieldRecordDetails(record)+'</details>').join('')+'</section>';
+    '</summary>'+(record.rating?'<p>救援表現優秀'+(record.reward?' · 獲得 '+esc(record.reward):'')+'</p>':'')+
+    fieldRecordDetails(record)+'</details>').join('')+'</section>';
 }
 const fieldJobTime=job=>Math.max(0,job.duration-job.elapsed);
 const fieldJobLabel=job=>({ask:'詢問主訴',mark:'判定檢傷分類',lift:'抬上擔架',handoff:'上車後送'}[job.action]??SKILLS[job.skill][0]);
@@ -235,7 +262,8 @@ function showIncident() {
     const evacuated=e.patients.filter(p=>p.evacuated).length;
     overlay.innerHTML=title+'<div class="field-panel"><h3>現場任務結算</h3><p>救援耗時 '+fieldTime(e.elapsed)+'</p><p>存活 '+alive+'／'+e.patients.length+' · 死亡 '+e.deaths+
       ' · 已後送 '+evacuated+' · 穩定待後送 '+(e.saves-evacuated)+' · 未穩定 '+pending+(e.triageStarted?' · 正確檢傷 '+e.correct:'')+'</p>'+
-      '<p>聲望 '+(e.score>=0?'+':'')+e.score+'。救援紀錄已寫入勤務紀錄。</p>'+fieldButton('繼續原行程','resume')+
+      '<p>聲望 '+(e.score>=0?'+':'')+e.score+'。救援紀錄已寫入勤務紀錄。</p>'+
+      (e.rating?'<p><b>救援表現優秀</b>'+(e.reward?' · 獲得 '+esc(e.reward):'')+'</p>':'')+fieldButton('繼續原行程','resume')+
       '<details class="field-record"><summary>查看逐名傷患詳情</summary>'+fieldRecordDetails(record)+'</details></div>';
   } else {
     overlay.innerHTML=title+'<div class="field-legend"><b id="field-role"></b><span>□ 傷患　● 救護員</span><span id="field-count"></span></div>'+
@@ -396,6 +424,7 @@ function finishFieldTransfer(e,responder,job) {
     p.evacuated=true;
     responder.carry=null;
     if (player) {
+      e.contributions=(e.contributions??0)+1;
       fieldPrompt=null;
       e.message='傷患 '+(job.index+1)+' 已上車後送。';
     } else responder.target=null;
@@ -598,7 +627,10 @@ function fieldMarkPatient(e,p,color) {
   }
   p.marked=color;
   recordFieldEvent(e,p,state.name,'掛'+FIELD_LABELS[color]+' · '+(correct?'符合當時傷況':'與當時傷況不符'));
-  if (correct) {e.correct++;e.message='檢傷正確，已通知車組依優先序處理。';}
+  if (correct) {
+    e.correct++;e.contributions=(e.contributions??0)+1;
+    e.message='檢傷正確，已通知車組依優先序處理。';
+  }
   else {e.errors++;e.message='檢傷標記與當前狀態不符，可能延誤支援。';}
   switchFieldRole(e);
 }
@@ -619,6 +651,7 @@ function finishFieldAction(e,p,job) {
   const chance=clamp(.66+effectiveStat(0)*.0025+effectiveSkill(skill)*.011,.15,.98);
   if (Math.random()<chance) {
     problem.resolved=true;p.hp=Math.min(100,p.hp+16);gainSkill(skill,3);
+    e.contributions=(e.contributions??0)+1;
     if (!openProblems(p).length) {
       stabilizePatient(e,p);
       p.npcLiftAfter=e.elapsed+3;
@@ -654,6 +687,8 @@ function completeIncident() {
   e.status='report';
   const evacuated=e.patients.filter(p=>p.evacuated).length;
   e.score=e.saves*2+evacuated*2+e.correct-e.deaths*3-e.errors;
+  e.rating=evacuated>=Math.ceil(e.patients.length*2/3)&&e.deaths<=1&&(e.contributions??0)>=2?'excellent':null;
+  if (e.rating&&state.cert>=1) e.reward=grantIncidentGear();
   state.rep=Math.max(0,state.rep+e.score);
   log('突發事件｜'+INCIDENTS[e.template].name+' · 穩定 '+e.saves+' · 已後送 '+evacuated+' · 死亡 '+e.deaths+' · 正確檢傷 '+e.correct+' · 聲望 '+e.score);
   archiveFieldIncident(e);

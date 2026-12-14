@@ -9,7 +9,7 @@ const fresh = () => ({
   stock:[4,0,0],refill:true,equipment:false,gearOwned:[],equippedGear:[],contacts:null,companyTeam:null,squad:[],fleet:0,employees:0,policy:0,
   company:'東灣救護',season:0,streak:0,revenue:0,freelance:0,negative:0,errors:0,deaths:0,
   hospital:0,bind:0,attempt:null,active:null,weeklyBulletin:null,pendingMove:null,companyPlan:null,cityOpportunity:null,ending:null,completed:[],result:'',injury:0,
-  incident:null,incidentCount:0,incidentNextWeek:0,incidentArchive:[],
+  incident:null,incidentCount:0,incidentNextWeek:0,incidentArchive:[],incidentDeck:[],
   logs:[[1,'踏入民間救護圈。取得 EMT-1 前，可在 622 便利商店打工籌措學費。']]
 });
 let state = fresh();
