@@ -676,8 +676,8 @@ document.addEventListener('click',event=>{
       return;
     case 'gear-catalog':case 'gear-owned':
       gearTab=action==='gear-catalog'?'catalog':'owned';gearView();return;
-    case 'gear-equip':case 'gear-remove':
-      queuePlayerMove(action,id);return;
+    case 'gear-best':case 'gear-equip':case 'gear-remove':
+      applyGearMove(action,id);return;
     case 'start-exam':case 'exam-choice':case 'train':case 'social':case 'rest':
       queuePlayerMove(action,id);return;
     case 'skill':queuePlayerMove(action,Number($('skill-select').value));return;

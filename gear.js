@@ -70,10 +70,29 @@ function gearSource(gear) {
   if (Number.isInteger(source)) return CERT[source]+' 取得後配發';
   return '完成限時勤務：'+CITY_OPPORTUNITIES.find(item=>item.key===source).title;
 }
+function gearChangeLocked() {
+  return Boolean(state.active||state.pendingMove||state.weeklyBulletin||state.incident||tutorial)||state.ending!==null;
+}
+function gearRank(gear) {
+  const [, ,cert,source,stats]=gear;
+  const tier=source==='incident'?2:gear[6]?1:0;
+  return cert*1000+tier*100+stats.reduce((sum,value)=>sum+value,0);
+}
+function bestOwnedGear() {
+  const best=GEAR_SLOTS.map(()=>null);
+  for (const id of state.gearOwned??[]) {
+    const gear=GEAR[id];
+    if (!gear||gear[2]>state.cert) continue;
+    const slot=gear[1];
+    const current=GEAR[best[slot]];
+    if (!current||gearRank(gear)>gearRank(current)) best[slot]=id;
+  }
+  return best;
+}
 function gearView() {
   const equipped=state.equippedGear??[];
   const owned=state.gearOwned??[];
-  const locked=Boolean(state.active)||state.ending!==null||Boolean(tutorial);
+  const locked=gearChangeLocked();
   const catalog=gearTab==='catalog';
   const stock=catalog?GEAR.map((_,i)=>i):owned;
   const loadout=GEAR_SLOTS.map((slot,i)=>slot+' '+(GEAR[equipped[i]]?.[0]??'空')).join(' ／ ');
@@ -81,7 +100,8 @@ function gearView() {
     '<p>裝備由職涯進度、限時勤務與突發事件發放。每類可穿戴一件。</p>'+
     '<p class="muted">'+loadout+'</p>'+
     '<p class="muted">'+STATS.map((name,i)=>name+' '+state.stats[i]+(gearStatBonus(i)?' → '+effectiveStat(i):'')).join(' ／ ')+'</p>'+
-    '<div class="action-line">'+button('我的裝備','gear-owned','',!catalog)+button('取得方式','gear-catalog','',catalog)+'</div>'+
+    '<div class="action-line">'+button('一鍵裝備','gear-best','',locked||!bestOwnedGear().some(id=>id!==null),'primary')+
+    button('我的裝備','gear-owned','',!catalog)+button('取得方式','gear-catalog','',catalog)+'</div>'+
     '<div class="list">'+(stock.length?stock.map(id=>{
       const gear=GEAR[id];
       const [,slot,cert]=gear;
@@ -95,16 +115,30 @@ function gearView() {
     }).join(''):'<p>尚未取得裝備。</p>')+'</div>');
 }
 function applyGearMove(action,id) {
+  if (gearChangeLocked()) return;
+  if (action==='gear-best') {
+    const best=bestOwnedGear();
+    if (best.every(item=>item===null)) return;
+    const equipped=state.equippedGear??[];
+    const changed=best.some((item,slot)=>item!==(equipped[slot]??null));
+    state.equippedGear=best;
+    finishGearChange(changed?'已裝備各欄最高階裝備':'已穿戴各欄最高階裝備');
+    return;
+  }
   const gear=GEAR[id];
-  if (!gear||state.active||state.ending!==null||tutorial||state.cert<gear[2]) return;
+  if (!gear||state.cert<gear[2]) return;
   const [,slot]=gear;
   const equipped=(state.equippedGear ??= []);
   if (action==='gear-equip'&&state.gearOwned?.includes(id)) {
     equipped[slot]=id;
-    log('已穿戴 '+gear[0]+' · '+gearEffect(gear));
+    finishGearChange('已裝備');
   } else if (action==='gear-remove'&&equipped[slot]===id) {
     equipped[slot]=null;
-    log('已卸下 '+gear[0]);
+    finishGearChange('已卸下');
   }
+}
+function finishGearChange(message) {
   gearView();
+  save();
+  toast(message);
 }
