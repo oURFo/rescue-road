@@ -73,6 +73,14 @@
 .field-treatment-group{display:flex;flex-wrap:wrap;gap:4px}
 .field-treatment-group .field-assigned{width:100%}
 #field-options button:disabled{opacity:.63;cursor:not-allowed}
+.field-archive{margin-bottom:12px}
+.field-archive h3{margin:0 0 6px}
+.field-record{margin:5px 0;padding:6px 8px;border:1px solid #52677a;border-radius:6px;background:#182936;color:#deecf4}
+.field-record summary{cursor:pointer;font-size:13px;font-weight:bold;color:#f5e7ce}
+.field-record p,.field-record li{margin:4px 0;font-size:12px;line-height:1.45}
+.field-record-patients{margin-top:5px}
+.field-record-timeline{padding-left:21px;margin:4px 0}
+.field-record-timeline time{color:#9dded9;font-variant-numeric:tabular-nums}
 @media(max-width:650px){
   #incident-screen{padding:8px}
   .field-layout{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"map map" "patient stick";gap:5px}
