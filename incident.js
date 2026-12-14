@@ -40,6 +40,8 @@ const FIELD_PROFILES=[
 const FIELD_TIME=78;
 const FIELD_ARRIVAL_SPACING=6;
 const FIELD_POST_ARRIVAL_GRACE=5;
+const FIELD_SUPPORT_WAIT=6;
+const FIELD_WEEK_CHANCE=.35;
 const FIELD_INITIAL_HP=[46,72,27,58,85,38,67,32,74,42];
 const FIELD_AMBULANCE={x:50,y:89};
 const FIELD_LOADING_RANGE=6;
@@ -63,12 +65,11 @@ let fieldSelection=null;
 let skipIncident=false;
 
 function maybeIncident(action,args=[]) {
-  if (skipIncident||screen!=='game'||tutorial||state.cert<1||state.active||state.incident||state.ending!==null||
+  if (action!=='week'||skipIncident||screen!=='game'||tutorial||state.cert<1||state.active||state.incident||state.ending!==null||
       state.weeklyBulletin||state.pendingMove||state.hospital||state.week>=240) return false;
   const first=state.incidentCount===0;
   const nextWeek=state.incidentNextWeek??0;
-  const scheduled=action==='week'&&(first||state.week>=nextWeek+2);
-  if (state.week<nextWeek||(!scheduled&&Math.random()>=.1)) return false;
+  if (state.week<nextWeek||Math.random()>=FIELD_WEEK_CHANCE) return false;
   const template=drawIncidentTemplate(first);
   const plan=INCIDENTS[template];
   const fixed=state.companyTeam?.members??[];
@@ -98,6 +99,27 @@ function assignFieldDeployment(e) {
 }
 function fieldDeteriorationAt(e) {
   return e.deploymentAssigned?e.reinforcementsAt+FIELD_POST_ARRIVAL_GRACE:0;
+}
+function fieldProblemCert(problem) {
+  return Math.min(...FIELD_PROBLEMS[problem.key].skills.map(id=>SKILLS[id][1]));
+}
+function fieldSupportOption(e) {
+  if (e.practice||e.supportRequested||distance(e.player,FIELD_AMBULANCE)>FIELD_LOADING_RANGE) return null;
+  const teamCert=Math.max(state.cert,...e.npcs.map(n=>npcCert(NPCS[n.id])));
+  const required=Math.max(teamCert,...e.patients.filter(p=>!p.dead&&!p.done).flatMap(p=>openProblems(p).map(fieldProblemCert)));
+  if (required<=teamCert) return null;
+  const responder=NPCS.filter(n=>npcCert(n)>=required&&!e.npcs.some(member=>member.id===n.id))
+    .sort((a,b)=>Number(a.chief)-Number(b.chief)||npcCert(a)-npcCert(b))[0];
+  return responder?{responder,teamCert,required}:null;
+}
+function requestFieldSupport(e) {
+  const option=fieldSupportOption(e);
+  if (!option) return;
+  const {responder,teamCert,required}=option;
+  e.supportRequested=true;
+  e.npcs.push({id:responder.id,...FIELD_AMBULANCE,target:null,arrivalAt:e.elapsed+FIELD_SUPPORT_WAIT,supportCertGap:teamCert});
+  e.message='已請求 '+CERT[required]+' 高級支援，預計 '+FIELD_SUPPORT_WAIT+' 秒後抵達。';
+  save();showIncident();
 }
 function drawIncidentTemplate(first) {
   const last=state.lastIncidentTemplate??INCIDENTS.findIndex(plan=>plan.name===state.incidentArchive?.[0]?.name);
@@ -304,7 +326,7 @@ function updateField() {
   $('field-count').textContent='已後送 '+e.patients.filter(p=>p.evacuated).length+'／'+e.patients.length+' · 死亡 '+e.deaths;
   const waiting=e.npcs.filter(n=>(n.arrivalAt??0)>e.elapsed);
   const arrivalText='到場 '+(e.npcs.length+1-waiting.length)+'／'+(e.npcs.length+1)+(waiting.length?
-    ' · 下一組支援 '+Math.ceil(waiting[0].arrivalAt-e.elapsed)+' 秒後抵達'+(e.practice?'（教學暫停）':''):
+    ' · 下一組支援 '+Math.ceil(Math.min(...waiting.map(n=>n.arrivalAt))-e.elapsed)+' 秒後抵達'+(e.practice?'（教學暫停）':''):
     e.elapsed<fieldDeteriorationAt(e)?' · 全員到齊，傷況將在 '+Math.ceil(fieldDeteriorationAt(e)-e.elapsed)+' 秒後開始變化':' · 全員到齊');
   const arrivalLine=$('field-arrivals');
   if (arrivalLine.textContent!==arrivalText) arrivalLine.textContent=arrivalText;
@@ -378,6 +400,8 @@ function updateField() {
     if (!e.practice&&fieldCanLift(e,index)) choices+=fieldButton('搬運傷患 · 2 秒準備','lift',index);
     if (canObserve&&code!==undefined) choices+='<section class="field-selection">'+fieldTreatmentMenu(e,p,index,code)+'</section>';
   }
+  const support=e.job?null:fieldSupportOption(e);
+  if (support) choices+=fieldButton('請求高級支援 · '+CERT[support.required],'support');
   const options=$('field-options');
   if (e.practice===4) choices=fieldButton('開始正式救援','deploy');
   options.dataset.guide=String(Boolean(e.practice&&e.practice>=2));
@@ -462,15 +486,16 @@ function stabilizePatient(e,p) {
   if (p.done||p.dead) return;
   p.done=true;e.saves++;
 }
-function fieldNpcOption(e,n,index) {
+function fieldNpcOption(e,n,index,advancedOnly=false) {
   const cert=npcCert(NPCS[n.id]);
   const p=e.patients[index];
   if (!p||p.dead||p.evacuated) return null;
-  if (p.done) return fieldCanLift(e,index)&&e.elapsed>=(p.npcLiftAfter??0)?{index,action:'lift'}:null;
+  if (p.done) return !advancedOnly&&fieldCanLift(e,index)&&e.elapsed>=(p.npcLiftAfter??0)?{index,action:'lift'}:null;
   if (e.role==='triage'&&(p.marked===null||p.marked===3)) return null;
   let best=null;
   p.problems.forEach((problem,slot)=>{
-    if (problem.resolved||e.job?.action==='treat'&&e.job.index===index&&slot===e.job.slot) return;
+    if (problem.resolved||advancedOnly&&fieldProblemCert(problem)<=n.supportCertGap||
+        [e.job,...e.npcs.filter(other=>other!==n).map(other=>other.job)].some(job=>job?.action==='treat'&&job.index===index&&job.slot===slot)) return;
     const definition=FIELD_PROBLEMS[problem.key];
     const skill=definition.skills.find(id=>SKILLS[id][1]<=cert);
     if (skill!==undefined&&(!best||definition.risk>best.risk)) best={index,slot,skill,risk:definition.risk,action:'treat'};
@@ -502,7 +527,11 @@ function advanceFieldNpc(e,n,seconds) {
     }
     return;
   }
-  let option=fieldNpcOption(e,n,n.target);
+  const advanced=n.supportCertGap==null?[]:e.patients.map((_,index)=>fieldNpcOption(e,n,index,true)).filter(Boolean);
+  advanced.sort((a,b)=>fieldSeverity(e.patients[b.index])-fieldSeverity(e.patients[a.index])||
+    distance(n,e.patients[a.index])-distance(n,e.patients[b.index]));
+  let option=advanced[0]??fieldNpcOption(e,n,n.target);
+  if (option) n.target=option.index;
   if (!option) {
     const occupied=new Set(e.npcs.filter(other=>other!==n).map(other=>other.target));
     const choices=e.patients.map((_,i)=>occupied.has(i)?null:fieldNpcOption(e,n,i)).filter(Boolean);
@@ -593,6 +622,7 @@ function attemptFieldAction(action,value) {
   }
   if (e.job) return;
   if (e.practice===4) return;
+  if (action==='support') {requestFieldSupport(e);return;}
   if (e.carry!=null) {
     if (action==='handoff'&&distance(e.player,FIELD_AMBULANCE)<=FIELD_LOADING_RANGE) {
       e.job=makeFieldTransfer('handoff',e.carry);e.message='傷患正在送上救護車。';
