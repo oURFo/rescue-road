@@ -256,6 +256,45 @@ function currentScene() {
   }
   return {image:'hero.webp',label:tutorial?'新手教學':'民間救護職涯',title:'東灣市勤務站',detail:state.hospital?'住院休養 · 剩 '+state.hospital+' 週':!state.cert?'見習階段 · 打工、進修與考照':'在野接案 · '+state.completed.length+' 次出勤'};
 }
+function playerAdvice() {
+  if (tutorial||state.ending!==null||state.pendingMove||state.weeklyBulletin||state.incident) return null;
+  if (state.active) return ['繼續目前行動','目前還有一項行動進行中。',state.active.kind==='job'?'job':'dispatch'];
+  if (state.hospital) return ['結束本週','住院休養還剩 '+state.hospital+' 週。'];
+  if (state.ap<=0) return ['結束本週','本週行動力已用完。'];
+  if (state.energy<30) return ['先休養','目前精力 '+state.energy+'／100。休養可恢復 42 點。','rest'];
+  const order=currentCompanyOrder();
+  if (order?.status==='pending') return ['完成公司指派',CASES[order.id][0]+'仍待出勤。','dispatch'];
+
+  const qualification=state.cert<3?exam():null;
+  if (qualification?.ready) return ['報考 '+CERT[qualification.step],'能力、技能與報名費均已達標。','exam'];
+  const focus=qualification?.conditions.find(([met,,type])=>!met&&type);
+  const fee=trainingFee(focus?.[2]==='skill'?0:null);
+  const canTakeDuty=state.cert>0&&duties().some(id=>!state.completed.some(([week,caseId])=>week===state.week&&caseId===id));
+  const income=canTakeDuty?['接一件勤務','dispatch']:['去 622 打工','job'];
+  if (qualification&&state.cash<qualification.fee&&(!state.cert||qualification.conditions.every(([met])=>met))) {
+    return [income[0],'報名費還差 '+money(qualification.fee-state.cash)+'。',income[1]];
+  }
+  if (focus) {
+    const budget=fee+(!state.cert?qualification.fee:0);
+    if (state.cash<budget) return [income[0],'準備進修'+(!state.cert?'與考照':'')+'還差 '+money(budget-state.cash)+'。',income[1]];
+    return [focus[2]==='skill'?'安排專項進修':'補強能力值','尚未達成考照條件 '+focus[1]+'。','train'];
+  }
+  if (!state.cert) return ['查看考照資格','確認下一次報名可用的時間。','exam'];
+  if (canTakeDuty) return ['接一件勤務','目前精力 '+state.energy+'，可累積救護職涯經驗。','dispatch'];
+  if (state.energy<65) return ['安排休養','本週可接勤務已完成，適合補充精力。','rest'];
+  return ['去 622 打工','本週可接勤務已完成，可用剩餘行動力增加收入。','job'];
+}
+function renderPlayerAdvice() {
+  const box=$('player-advice');
+  const recommendation=playerAdvice();
+  box.hidden=!recommendation;
+  if (!recommendation) return;
+  const [label,reason,panel]=recommendation;
+  const content='<span class="player-advice-label">目前建議</span>'+
+    (panel?openButton(esc(label),panel,'player-advice-action'):button(esc(label),'next','',false,'player-advice-action'))+
+    '<p>'+esc(reason)+'</p>';
+  if (box.innerHTML!==content) box.innerHTML=content;
+}
 function render() {
   document.body.dataset.screen=screen;
   document.body.dataset.cert=screen==='game'?state.cert:0;
@@ -277,6 +316,7 @@ function render() {
     '<span class="status-values">'+STATS.map((name,i)=>'<span>'+name+' <b>'+effectiveStat(i)+'</b></span>').join('')+'</span>'+
     '<span class="status-energy"><span>'+(state.energy<20?'過勞':'精力')+'</span><span class="meter'+(state.energy<20?' danger':'')+'"><span style="display:block;height:100%;width:'+state.energy+'%;background:'+(state.energy<20?'#ff8798':'var(--hud-accent)')+'"></span></span><b>'+state.energy+'</b></span>'+
     '<span class="status-details"><span><b>'+money(state.cash)+'</b></span><span>聲望 <b>'+state.rep+'</b></span></span>';
+  renderPlayerAdvice();
   $('calendar').innerHTML=weekLabel(state.week)+'<small>行動力 <b>'+state.ap+' / 3</b></small>';
   $('duty-button').textContent=state.ending!==null?'生涯結局':state.active?'繼續':!state.cert?'打工':hasEmployer()?'公司派單':'出勤';
   $('duty-button').dataset.open=state.ending!==null?'ending':!state.cert&&!state.active?'job':state.active?.kind==='job'?'job':'dispatch';

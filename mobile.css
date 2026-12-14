@@ -7,7 +7,7 @@
     width:calc(100vw - 2 * var(--safe));
   }
   body[data-screen="game"]:has(dialog[open]) .scene-caption{bottom:calc(min(47dvh,100dvh - 148px) + 78px)}
-  body[data-screen="game"]:has(dialog[open]) .status-hud{visibility:hidden}
+  body[data-screen="game"]:has(dialog[open]) .player-overview{visibility:hidden}
   body[data-screen="game"]:has(dialog[open]) .scene-caption .overline{display:none}
   .dialog-inner{padding:8px 9px}
   .dialog-title{margin-bottom:5px}

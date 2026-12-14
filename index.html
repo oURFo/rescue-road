@@ -7,15 +7,15 @@
   <meta name="description" content="救護之路是一款以民間救護職涯為題材的回合制策略遊戲。">
   <title>救護之路</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="stage.css?v=10">
+  <link rel="stylesheet" href="stage.css?v=30">
   <link rel="stylesheet" href="dispatch.css?v=3">
   <link rel="stylesheet" href="weekly.css?v=10">
   <link rel="stylesheet" href="actions.css">
   <link rel="stylesheet" href="company.css">
-  <link rel="stylesheet" href="mobile.css">
+  <link rel="stylesheet" href="mobile.css?v=30">
   <link rel="stylesheet" href="incident.css?v=29">
   <script defer src="data.js?v=11"></script>
-  <script defer src="session.js?v=16"></script>
+  <script defer src="session.js?v=30"></script>
   <script defer src="opportunities.js?v=15"></script>
   <script defer src="gear.js?v=27"></script>
   <script defer src="dispatch.js?v=16"></script>
@@ -25,7 +25,7 @@
   <script defer src="contacts.js"></script>
   <script defer src="mobile.js"></script>
   <script defer src="incident.js?v=29"></script>
-  <script defer src="game.js?v=27"></script>
+  <script defer src="game.js?v=30"></script>
 </head>
 <body data-screen="home" data-cert="0" data-role="0">
   <div class="scene" id="scene" aria-hidden="true"><div class="scene-overlay"></div></div>
@@ -59,7 +59,10 @@
     <p class="home-foot">民間救護職涯模擬　·　虛構遊戲情境</p>
   </main>
   <main class="play-screen" id="play-screen" hidden>
-    <button class="status-hud" data-open="profile" id="profile" aria-label="查看救護員檔案"></button>
+    <div class="player-overview">
+      <button class="status-hud" data-open="profile" id="profile" aria-label="查看救護員檔案"></button>
+      <section class="player-advice" id="player-advice" aria-label="目前建議" hidden></section>
+    </div>
     <section class="scene-caption" aria-label="目前場景">
       <p id="scene-label" class="overline"></p>
       <h1 id="scene-title"></h1>

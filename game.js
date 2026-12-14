@@ -308,9 +308,9 @@ function exam() {
   const [tec,cal,phy,cha]=state.stats;
   const conditions=[
     [],
-    [[tec>=30,'專業 ≥ 30'],[phy>=35,'體魄 ≥ 35'],[level(0)>=2&&level(8)>=1,'創傷初評 Lv.2、CPR 入門 Lv.1']],
-    [[age>=24,'持有 EMT-1 滿 24 週（目前 '+age+' 週）'],[state.hours>=120,'有效出勤 ≥ 120 小時'],[tec>=60&&cal>=55,'專業 ≥ 60、冷靜 ≥ 55'],[level(0)>=3&&level(8)>=3,'創傷初評與 CPR 均達 Lv.3']],
-    [[age>=48,'持有 EMT-2 滿 48 週（目前 '+age+' 週）'],[state.critical>=25,'紅牌勤務 ≥ 25'],[tec>=80&&cal>=78&&cha>=65,'專業 ≥ 80、冷靜 ≥ 78、交涉 ≥ 65'],[state.rep>=300&&state.errors===0,'聲望 ≥ 300 且無重大疏失'],[level(13)>=4&&level(14)>=3&&level(23)>=3,'靜脈輸液 Lv.4、聲門上呼吸道與檢傷 Lv.3']]
+    [[tec>=30,'專業 ≥ 30','stat'],[phy>=35,'體魄 ≥ 35','stat'],[level(0)>=2&&level(8)>=1,'創傷初評 Lv.2、CPR 入門 Lv.1','skill']],
+    [[age>=24,'持有 EMT-1 滿 24 週（目前 '+age+' 週）'],[state.hours>=120,'有效出勤 ≥ 120 小時'],[tec>=60&&cal>=55,'專業 ≥ 60、冷靜 ≥ 55','stat'],[level(0)>=3&&level(8)>=3,'創傷初評與 CPR 均達 Lv.3','skill']],
+    [[age>=48,'持有 EMT-2 滿 48 週（目前 '+age+' 週）'],[state.critical>=25,'紅牌勤務 ≥ 25'],[tec>=80&&cal>=78&&cha>=65,'專業 ≥ 80、冷靜 ≥ 78、交涉 ≥ 65','stat'],[state.rep>=300&&state.errors===0,'聲望 ≥ 300 且無重大疏失'],[level(13)>=4&&level(14)>=3&&level(23)>=3,'靜脈輸液 Lv.4、聲門上呼吸道與檢傷 Lv.3','skill']]
   ][step]||[];
   const referred = isWork() && (state.faction===0?state.merit>=48:state.faction===1?state.merit>=35&&rel(1)>=45:state.faction===2?state.goodwill>=10:tec>=78&&cal>=72);
   const fee=step===1?(isWork()?0:6000):step===2?(referred?6600:22000):referred?0:58000;
