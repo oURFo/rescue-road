@@ -65,9 +65,13 @@ function enterGame(name,run=null,slot=-1) {
   gearTab='owned';
   screen='game';
   activeSlot=slot;
+  migrateContacts();
+  if (state.pendingMove?.action==='social'&&!knowsNpc(NPCS[Math.floor(state.pendingMove.value/3)])) state.pendingMove=null;
   if (state.pendingMove?.action==='gear-buy') state.pendingMove=null;
+  if (hasEmployer()&&['squad','unsquad'].includes(state.pendingMove?.action)) state.pendingMove=null;
   if (!tutorial) grantCareerGear();
   issueCompanyOrder();
+  ensureCompanyTeam();
   closeDrawer();
   if (state.weeklyBulletin) playWeekBulletin();
   else if (state.pendingMove) playPlayerMove();

@@ -16,6 +16,7 @@ const difficultyLabels = ['簡單','中等','有點困難','艱難','無法完�
 let playbackTimer;
 
 function selectedPartner() {
+  if (hasEmployer()) return NPCS[state.companyTeam?.captain]??null;
   const npc=NPCS[state.selectedPartner];
   return npc&&eligiblePartner(npc)?npc:null;
 }
@@ -40,17 +41,19 @@ function dutyChecks(id,partner,hasSupply) {
   const aptitude=SKILLS[skill][2];
   const stats=[[0,1],[aptitude,[1,0,1,1][aptitude]],[3,0]];
   const primary=[c[2]===2?7:0,skill,state.cert?21:7];
+  const extraCrew=hasEmployer()?(state.companyTeam?.members??[]).filter(id=>id!==partner?.id).map(id=>NPCS[id]):[];
   return stats.map(([first,second],stage)=>{
     const id=primary[stage];
     const aptitude=(effectiveStat(first)*2+effectiveStat(second))/3;
     const penalty=(state.energy<20?24:state.energy<40?8:0)+(stage===1&&!hasSupply?36:0);
-    const support=partner?3+npcCert(partner)+(partner.skill===id?4:0):0;
+    const support=(partner?3+npcCert(partner)+(partner.skill===id?4:0):0)+
+      extraCrew.reduce((total,npc)=>total+2+(npc.skill===id?2:0),0);
     const gear=state.equipment&&state.role>=2?5:0;
     const score=clamp(58+(aptitude-25)*.82+effectiveSkill(id)*4+support+gear-penalty-c[3]*10-c[4]*2+(c[9]??0),0,100);
     return {
       stats:STATS[first]+' '+effectiveStat(first)+'／'+STATS[second]+' '+effectiveStat(second),
       skill:SKILLS[id][0],level:effectiveSkill(id),skillId:id,score,missingSupply:stage===1&&!hasSupply,
-      partner:partner?.name??''
+      partner:[...(partner?[partner]:[]),...extraCrew].map(npc=>npc.name).join('、')
     };
   });
 }
@@ -200,10 +203,12 @@ function finishJob(a) {
   const bonus=item?.key===a.cityKey&&a.cityKey&&settleOpportunity(item,true)?item.extra:0;
   teach(1);
   log('622 便利商店打工 · 領取 '+money(JOB_WAGE));
+  const encounter=meetAfterAction('job');
   save();
   const stages=JOB_STAGES.map(stage=>stage[0]);
   view('job-report','打工結算',
     playbackMarkup(a,'打工結算','scenes/store-3.webp','班次完成','',stages,true)+
     '<div class="playback-reward"><strong>領取薪資</strong><b>'+money(JOB_WAGE+bonus)+'</b></div>'+
+    (encounter?'<p class="good" role="status">'+esc(encounter)+'</p>':'')+
     ticketLog(a.checks,3,true)+'<div class="action-line">'+button('回到勤務站','close','',false,'primary')+'</div>');
 }

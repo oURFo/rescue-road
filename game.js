@@ -6,7 +6,7 @@ const fresh = () => ({
   name:'玩家角色',avatar:PLAYER_AVATARS[0],week:1,ap:3,energy:100,stats:[...BASE_STATS],cert:0,certWeek:1,
   cash:25000,rep:10,hours:0,critical:0,goodwill:0,swift:0,faction:-1,role:0,merit:0,
   skills:{0:1,7:1},xp:{},links:{},partnerXP:{},partnerCert:{},graduates:0,
-  stock:[4,0,0],refill:true,equipment:false,gearOwned:[],equippedGear:[],squad:[],fleet:0,employees:0,policy:0,
+  stock:[4,0,0],refill:true,equipment:false,gearOwned:[],equippedGear:[],contacts:null,companyTeam:null,squad:[],fleet:0,employees:0,policy:0,
   company:'東灣救護',season:0,streak:0,revenue:0,freelance:0,negative:0,errors:0,deaths:0,
   hospital:0,bind:0,attempt:null,active:null,weeklyBulletin:null,pendingMove:null,companyPlan:null,cityOpportunity:null,ending:null,completed:[],result:'',injury:0,
   logs:[[1,'踏入民間救護圈。取得 EMT-1 前，可在 622 便利商店打工籌措學費。']]
@@ -116,7 +116,7 @@ function duties() {
   return [...new Set(chosen)];
 }
 function eligiblePartner(npc) {
-  if (npc.chief) return false;
+  if (npc.chief||hasEmployer()||!knowsNpc(npc)||npcCert(npc)<1) return false;
   if (state.squad.includes(npc.id)) return true;
   return state.faction>=0 && state.faction===npc.faction || npc.faction<0 && rel(npc.id)>=30;
 }
@@ -125,7 +125,8 @@ function dispatch() {
   if (!state.cert) return partTimeView();
   const partners=NPCS.filter(eligiblePartner);
   const picked=state.selectedPartner;
-  const options='<label>勤務搭檔 <select id="partner"><option value="-1">派遣站輪值搭檔</option>'+
+  const options=hasEmployer()?companyTeamSummary():!partners.length?row('勤務搭檔','由派遣站輪值安排。'):
+    '<label>勤務搭檔 <select id="partner"><option value="-1">派遣站輪值搭檔</option>'+
     partners.map(n=>'<option value="'+n.id+'"'+(picked===n.id?' selected':'')+'>'+n.name+' · '+CERT[npcCert(n)]+'</option>').join('')+'</select></label>';
   const order=currentCompanyOrder();
   const city=currentOpportunity();
@@ -159,7 +160,7 @@ function prepare(id) {
   view('prepare',c[0],'<p>'+tier(c[3])+'　'+difficultyBadge(dutyDifficulty(c,id,partner))+'　'+c[1]+'</p>'+
     (currentCompanyOrder()?.id===id?row('公司指派','須於本週內完成，勤務品質將列入月底考核。'):'')+
     (currentOpportunity()?.caseId===id?row('限時支援',currentOpportunity().benefit):'')+
-    row('勤務搭檔',partner?partner.name+' · '+CERT[npcCert(partner)]:'派遣站輪值搭檔')+
+    (hasEmployer()?companyTeamSummary():row('勤務搭檔',partner?partner.name+' · '+CERT[npcCert(partner)]:'派遣站輪值搭檔'))+
     row('勤務補給',bag<0?'常備器材':BAGS[bag]+' · '+(restock?(refill?'出勤時補貨 '+money(supplyCost(bag)):'庫存不足，處置檢定會扣分'):'庫存 '+state.stock[bag]))+
     row('基準報酬',money(dutyBase(c))+' · 依結果發放 100%、75% 或 10%')+
     '<div class="action-line">'+button('確認出勤','start-duty',id,!available()||state.cert<dutyRequirement(c),'primary')+openButton('返回派遣板','dispatch')+'</div>');
@@ -184,7 +185,7 @@ function finishDuty(a) {
   if (isWork()) {
     state.merit+=result.merit;
     state.revenue+=Math.floor(pay(c)*result.percent/100);
-    addRel(state.faction,successful?2:0);
+    if (successful&&knowsNpc(NPCS[state.faction])) addRel(state.faction,2);
   }
   let promotion='';
   if (partner) {
@@ -209,12 +210,14 @@ function finishDuty(a) {
   state.lastDuty=a.id;
   teach(1);
   log(report);
+  const encounter=meetAfterAction('duty');
   if (state.errors>=3) {finish(7);save();return;}
   save();
   view('report','勤務結算',
     playbackMarkup(a,'勤務結算','scenes/depot.webp','勤務結算','',DUTY_STAGES,true)+
     '<div class="playback-reward"><strong class="'+result.tone+'">'+result.label+' · '+result.percent+'%</strong><b>'+money(amount)+'</b></div>'+
     '<p class="storage-note">'+(state.role>=3?'分部認列 · ':'')+'聲望 +'+reputation+' · 剩餘行動力 '+state.ap+' / 3</p>'+
+    (encounter?'<p class="good" role="status">'+esc(encounter)+'</p>':'')+
     ticketLog(a.checks,3)+(cityResult?'<p>'+esc(cityResult)+'</p>':'')+(promotion?'<p>'+promotion+'</p>':'')+'<div class="action-line">'+
     (tutorial?'':openButton('返回派遣板','dispatch'))+button('回到總覽','close','',false,'primary')+'</div>');
 }
@@ -244,6 +247,7 @@ function train(id,skill=null) {
   consume(1,9);
   const message=skill===null?'完成'+STATS[id]+'訓練。':'完成專項進修：'+SKILLS[skill][0]+' Lv.'+level(skill)+'。';
   log(message+(fee?' 學費 '+money(fee)+'。':''));
+  meetAfterAction('training',id);
   teach(2); trainView();
 }
 function restView() {
@@ -263,7 +267,8 @@ function rest() {
 }
 function people(preserve=false) {
   const match=npc=>npc.name.includes(npcFilter.name.trim())&&(npcFilter.faction==='all'||String(npc.faction)===npcFilter.faction);
-  const list=NPCS.filter(match).sort((a,b)=>rel(b.id)-rel(a.id)||a.id-b.id);
+  const known=NPCS.filter(knowsNpc);
+  const list=known.filter(match).sort((a,b)=>rel(b.id)-rel(a.id)||a.id-b.id);
   const markup=list.map(n=>{
     const affinity=rel(n.id);
     const mentor=npcCert(n)>=SKILLS[n.skill][1]&&SKILLS[n.skill][1]<=state.cert;
@@ -272,7 +277,7 @@ function people(preserve=false) {
       button('請客 · $800','social',n.id*3+1,!available()||state.cash<800)+
       button('請教專長','social',n.id*3+2,!available()||affinity<60||!mentor)+
       (affinity>=80?button('搭檔往事','story',n.id):'')+'</div></article>';
-  }).join('')||'<p>目前沒有符合的同業。</p>';
+  }).join('')||'<p>'+(known.length?'目前沒有符合搜尋條件的聯絡人。':'目前還沒有聯絡人。打工、進修或執勤結束後，有機會遇見新朋友。')+'</p>';
   if (preserve) {
     $('npc-list').innerHTML=markup;
     layoutMobilePanel();
@@ -282,11 +287,12 @@ function people(preserve=false) {
     [['all','全部勢力'],['-1','在野'],...FACTIONS.map((f,i)=>[String(i),f[0]])].map(([id,label])=>
       '<option value="'+id+'"'+(id===npcFilter.faction?' selected':'')+'>'+label+'</option>').join('')+
     '</select></div><div class="list" id="npc-list">'+markup+'</div>'+
-    '<details class="recovery"><summary>好感度門檻</summary><p>好感 30 可邀在野搭檔，60 可拜師或邀請加入車組，80 可跨公司招募。</p></details>');
+    '<details class="recovery"><summary>好感度門檻</summary><p>好感 30 可邀請在野持證者搭檔，60 可請教符合資格的專長，80 可聽搭檔往事。受僱期間依公司編制出勤。</p></details>');
 }
 function social(value) {
   if (!available()) return;
   const n=NPCS[Math.floor(value/3)],type=value%3;
+  if (!knowsNpc(n)) return;
   if (type===1 && state.cash<800 || type===2 && (rel(n.id)<60||SKILLS[n.skill][1]>state.cert||npcCert(n)<SKILLS[n.skill][1])) return;
   consume();
   const gain=[12,24,5][type]+Math.floor(effectiveStat(3)/18);
@@ -390,7 +396,7 @@ function hireOK(id) {
 function canFound() { return state.role===0&&state.cert===3&&state.rep>=400&&state.cash>=1500000; }
 function career() {
   const locked=Boolean(state.active)||state.ending!==null;
-  let content='<p>'+title()+'　<span class="badge">'+CERT[state.cert]+'</span>　'+factionName()+'</p>'+companyScorecard();
+  let content='<p>'+title()+'　<span class="badge">'+CERT[state.cert]+'</span>　'+factionName()+'</p>'+companyTeamSummary()+companyScorecard();
   if (!state.role) {
     content+=(!state.cert?'<p class="muted">取得 EMT-1 後才可申請救護公司職務。</p>':'')+
       '<div class="list">'+FACTIONS.map((f,i)=>row(f[0],f[1]+' · '+f[2]+' · 月薪 '+money(f[4])+' 起<br>'+f[3],
@@ -409,11 +415,11 @@ function career() {
     item('補給庫存','每次補充 3 份。職員的基礎創傷包由公司提供。',
       BAGS.map((bag,i)=>button(bag+' · '+money(supplyCost(i)),'supply',i,locked||state.cert<i+1||state.cash<supplyCost(i)||state.stock[i]>=9)).join(''))+'</div>';
   if(state.role>=2) {
-    const candidates=NPCS.filter(n=>!n.chief&&!state.squad.includes(n.id)&&(n.faction===state.faction||rel(n.id)>=(n.faction<0?60:80)));
-    content+='<div class="list">'+item('車組編制',state.squad.length+' / 2 名隊員',
+    const candidates=NPCS.filter(n=>knowsNpc(n)&&!n.chief&&npcCert(n)>=1&&!state.squad.includes(n.id)&&rel(n.id)>=(n.faction<0?60:80));
+    content+='<div class="list">'+(state.role===4?item('自營車組',state.squad.length+' / 2 名隊員',
       state.squad.map(id=>button('移出 '+NPCS[id].name,'unsquad',id,locked)).join('')+
       (candidates.length&&state.squad.length<2?'<select id="crew-choice" aria-label="新增車組成員">'+
-        candidates.map(n=>'<option value="'+n.id+'">'+n.name+' · '+CERT[npcCert(n)]+'</option>').join('')+'</select>'+button('編入','squad','',locked):''))+
+        candidates.map(n=>'<option value="'+n.id+'">'+n.name+' · '+CERT[npcCert(n)]+'</option>').join('')+'</select>'+button('編入','squad','',locked):'')):'')+
       row('車載重裝設備',state.equipment?'已裝設自動心肺復甦機及重症監護套件':'完成後提高勤務評價。'+money(180000),button('改裝','equipment','',locked||state.equipment||state.cash<180000))+
       '</div>';
   }
@@ -449,12 +455,12 @@ function careerAction(action,id) {
       if (state.role||!hireOK(id)) return;
       state.faction=id;state.role=1;state.merit=0;state.streak=0;state.season=0;state.revenue=0;
       state.companyPlan=null;issueCompanyOrder();
-      log('加入'+FACTIONS[id][0]+'，成為一般隊員。');break;
+      log('加入'+FACTIONS[id][0]+'，成為一般隊員。');ensureCompanyTeam();break;
     case 'quit':
       if (!state.role||state.role===4||state.bind>state.week) return;
       state.faction=-1;state.role=0;state.fleet=0;state.employees=0;state.squad=[];state.equipment=false;state.selectedPartner=-1;
       state.revenue=0;state.merit=0;state.season=0;state.streak=0;
-      state.companyPlan=null;
+      state.companyPlan=null;state.companyTeam=null;
       log('辭去公司職務，回到在野接案。');break;
     case 'leave-founder':
       if (state.role!==4||state.bind>state.week) return;
@@ -493,11 +499,14 @@ function careerAction(action,id) {
       state.revenue+=240000;state.rep+=15;state.goodwill+=2;
       log('取得政府委託支援標案，認列收入 NT$ 240,000。');break;
     case 'squad': {
-      if (state.role<2||state.squad.length>=2) return;
+      if (state.role!==4||state.squad.length>=2||!knowsNpc(NPCS[id])||NPCS[id].chief||
+          npcCert(NPCS[id])<1||rel(id)<(NPCS[id].faction<0?60:80)) return;
       if (!state.squad.includes(id)) {state.squad.push(id);log(NPCS[id].name+'加入勤務車組。');}
       break;
     }
-    case 'unsquad':state.squad=state.squad.filter(who=>who!==id);log(NPCS[id].name+'已移出勤務車組。');break;
+    case 'unsquad':
+      if (state.role!==4||!state.squad.includes(id)) return;
+      state.squad=state.squad.filter(who=>who!==id);log(NPCS[id].name+'已移出勤務車組。');break;
     case 'policy':
       if (state.role<3||!Number.isInteger(id)||id<0||id>2) return;
       state.policy=id;log('已更新分部營運方針。');break;
@@ -526,7 +535,7 @@ function finish(id) {
 }
 function showEnding() {
   const ending=ENDINGS[state.ending];
-  const friends=NPCS.filter(n=>rel(n.id)>=60).sort((a,b)=>rel(b.id)-rel(a.id)).slice(0,2);
+  const friends=NPCS.filter(n=>knowsNpc(n)&&rel(n.id)>=60).sort((a,b)=>rel(b.id)-rel(a.id)).slice(0,2);
   view('ending','生涯結算','<h3 class="good">'+ending[0]+'</h3><p>'+ending[1]+'</p>'+
     '<div class="list">'+row('最終證照',CERT[state.cert],esc(state.name))+row('生涯勤務',state.completed.length+' 件 · '+state.hours+' 小時')+row('存款與聲望',money(state.cash)+' · 聲望 '+state.rep)+
     friends.map(n=>'<article class="item identity">'+portrait(n.id)+'<div><h3>'+n.name+'</h3><p>「'+['那一班我一直記得。有你在，大家都能安心交班。','下次路過派遣站，記得來喝杯茶。','我會把你教我的事留給下一班。','我們跑過的路，總有人會接著走。'][n.id%4]+'」</p></div></article>').join('')+'</div>'+
@@ -611,6 +620,7 @@ function open(name) {
     return;
   }
   const views={
+    'company-roster':companyRoster,
     'city-opportunity':opportunityView,
     gear:gearView,
     dispatch,job:partTimeView,train:trainView,people,rest:restView,exam:examView,career,manual,profile,ending:showEnding,
@@ -672,6 +682,7 @@ document.addEventListener('click',event=>{
     case 'skill':queuePlayerMove(action,Number($('skill-select').value));return;
     case 'story': {
       const npc=NPCS[id];
+      if (!knowsNpc(npc)||rel(id)<80) return;
       const place=npc.place;
       const subject=SKILLS[npc.skill][0];
       const text=[
@@ -691,7 +702,7 @@ document.addEventListener('click',event=>{
       } else view('quit','確認辭職','<p>公司職務、功績和車組指揮權會在離職時結束，證照仍有效。</p>'+button('確認辭職','quit'));
       return;
     case 'found':queuePlayerMove(action,$('company-name').value.trim()||'東灣救護');return;
-    case 'squad':queuePlayerMove(action,Number($('crew-choice').value));return;
+    case 'squad':if (state.role===4) queuePlayerMove(action,Number($('crew-choice').value));return;
     case 'speak': {
       const quote=target.closest('.row').querySelector('p').textContent;
       if (window.speechSynthesis) {
@@ -718,7 +729,7 @@ document.addEventListener('input',event=>{
 document.addEventListener('change',event=>{
   const {id,value}=event.target;
   if (id==='npc-faction') {npcFilter.faction=value;people(true);}
-  if (id==='partner') {state.selectedPartner=Number(value);save();dispatch();$('partner').focus();}
+  if (id==='partner'&&!hasEmployer()) {state.selectedPartner=Number(value);save();dispatch();$('partner')?.focus();}
   if (id==='policy'&&state.role>=3&&!state.active&&state.ending===null) queuePlayerMove('policy',Number(value));
 });
 document.addEventListener('keydown',event=>{

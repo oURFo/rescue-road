@@ -77,5 +77,6 @@ function finishCityVisit() {
   consume(1,5);
   state.stats[item.stat]=Math.min(100,state.stats[item.stat]+2);
   settleOpportunity(item,true);
+  meetAfterAction('training',item.stat);
   opportunityView();
 }
