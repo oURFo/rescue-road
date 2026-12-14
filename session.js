@@ -62,6 +62,7 @@ function enterGame(name,run=null,slot=-1) {
     log('見習階段的未完成勤務已取消，已退還出勤行動力。取得 EMT-1 後可重新接案。');
   }
   npcFilter={name:'',faction:'all'};
+  gearTab='shop';
   screen='game';
   activeSlot=slot;
   issueCompanyOrder();
@@ -266,7 +267,7 @@ function render() {
   $('scene-title').textContent=scene.title;
   $('scene-detail').textContent=scene.detail;
   $('profile').innerHTML='<span class="status-name">'+portrait(state.avatar)+'<strong>'+esc(state.name)+'</strong><small>'+CERT[state.cert]+' · '+title()+'</small></span>'+
-    '<span class="status-values">'+STATS.map((name,i)=>'<span>'+name+' <b>'+state.stats[i]+'</b></span>').join('')+'</span>'+
+    '<span class="status-values">'+STATS.map((name,i)=>'<span>'+name+' <b>'+effectiveStat(i)+'</b></span>').join('')+'</span>'+
     '<span class="status-energy"><span>'+(state.energy<20?'過勞':'精力')+'</span><span class="meter'+(state.energy<20?' danger':'')+'"><span style="display:block;height:100%;width:'+state.energy+'%;background:'+(state.energy<20?'#ff8798':'var(--hud-accent)')+'"></span></span><b>'+state.energy+'</b></span>'+
     '<span class="status-details"><span><b>'+money(state.cash)+'</b></span><span>聲望 <b>'+state.rep+'</b></span></span>';
   $('calendar').innerHTML=weekLabel(state.week)+'<small>行動力 <b>'+state.ap+' / 3</b></small>';

@@ -22,6 +22,12 @@ function trainingFee(skill=null) {
 }
 
 function playerMoveScene(move) {
+  if (move.action.startsWith('gear-')) {
+    const gear=GEAR[move.value];
+    const purchase=move.action==='gear-buy';
+    const stage=purchase?'核對商品與付款':move.action==='gear-equip'?'調整穿戴位置':'收回個人裝備';
+    return {title:gear[0],steps:[stage],images:[purchase?'operations':'depot'],cost:purchase?gear[3]:0};
+  }
   if (move.action==='city-visit') {
     const item=currentOpportunity();
     return {title:item.title,steps:['赴約報到','觀摩演練','整理筆記'],images:['training-class',item.image,'training-review']};
@@ -91,6 +97,7 @@ function settlePlayerMove(move) {
   else if (action==='skill') train(SKILLS[value][2],value);
   else if (action==='rest') rest();
   else if (action==='city-visit') finishCityVisit();
+  else if (action.startsWith('gear-')) applyGearMove(action,value);
   else if (action==='social') social(value);
   else if (action==='start-exam') startExam();
   else if (action==='exam-choice') gradeExam(value);

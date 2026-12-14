@@ -6,7 +6,7 @@ const fresh = () => ({
   name:'玩家角色',avatar:PLAYER_AVATARS[0],week:1,ap:3,energy:100,stats:[...BASE_STATS],cert:0,certWeek:1,
   cash:25000,rep:10,hours:0,critical:0,goodwill:0,swift:0,faction:-1,role:0,merit:0,
   skills:{0:1,7:1},xp:{},links:{},partnerXP:{},partnerCert:{},graduates:0,
-  stock:[4,0,0],refill:true,equipment:false,squad:[],fleet:0,employees:0,policy:0,
+  stock:[4,0,0],refill:true,equipment:false,gearOwned:[],equippedGear:[],squad:[],fleet:0,employees:0,policy:0,
   company:'東灣救護',season:0,streak:0,revenue:0,freelance:0,negative:0,errors:0,deaths:0,
   hospital:0,bind:0,attempt:null,active:null,weeklyBulletin:null,pendingMove:null,companyPlan:null,cityOpportunity:null,ending:null,completed:[],result:'',injury:0,
   logs:[[1,'踏入民間救護圈。取得 EMT-1 前，可在 622 便利商店打工籌措學費。']]
@@ -199,7 +199,7 @@ function finishDuty(a) {
       log(promotion);
     }
   }
-  consume(0,Math.max(8,18+c[3]*6-Math.floor((state.stats[2]+level(20)*3)/8)));
+  consume(0,Math.max(8,18+c[3]*6-Math.floor((effectiveStat(2)+effectiveSkill(20)*3)/8)));
   state.completed.push([state.week,a.id,result.label]);
   creditCompanyOrder(a.id,successful);
   const city=currentOpportunity();
@@ -289,7 +289,7 @@ function social(value) {
   const n=NPCS[Math.floor(value/3)],type=value%3;
   if (type===1 && state.cash<800 || type===2 && (rel(n.id)<60||SKILLS[n.skill][1]>state.cert||npcCert(n)<SKILLS[n.skill][1])) return;
   consume();
-  const gain=[12,24,5][type]+Math.floor(state.stats[3]/18);
+  const gain=[12,24,5][type]+Math.floor(effectiveStat(3)/18);
   addRel(n.id,gain);
   if (type===1) state.cash-=800;
   if (type===2) gainSkill(n.skill,10);
@@ -437,7 +437,7 @@ function foundForm() {
   view('found','成立公司','<p>申請及整備需 150 萬，完成後取得 1 台救護車。</p><div class="filters"><input id="company-name" maxlength="18" value="東灣救護" aria-label="公司名稱">'+button('確認成立','found','',false,'primary')+'</div>');
 }
 function supplyCost(id) {
-  return isWork()&&id===0?0:Math.round([450,1650,3400][id]*(1-level(24)*.05));
+  return isWork()&&id===0?0:Math.round([450,1650,3400][id]*(1-effectiveSkill(24)*.05));
 }
 function careerAction(action,id) {
   if (state.active||state.ending!==null) return;
@@ -591,7 +591,9 @@ function manual() {
     (state.active?openButton('返回進行中的勤務','dispatch','primary'):'')+
     '<div class="list">'+SKILLS.filter((s,i)=>s[1]<=state.cert||level(i)).map(s=>{
       const id=SKILLS.indexOf(s);
-      return row(s[0],s[4]+(s[3]>=0?'　'+BAGS[s[3]]:'')+'<br>學習難度：'+skillDifficulty(id)[0]+' · '+skillProgress(id),
+      const bonus=effectiveSkill(id)-level(id);
+      return row(s[0],s[4]+(s[3]>=0?'　'+BAGS[s[3]]:'')+'<br>學習難度：'+skillDifficulty(id)[0]+' · '+skillProgress(id)+
+        (bonus?' · 裝備加成 +'+bonus:''),
         '<span class="badge">Lv.'+level(id)+' / '+SKILL_MAX_LEVEL+'</span>');
     }).join('')+'</div>');
 }
@@ -607,6 +609,7 @@ function open(name) {
   }
   const views={
     'city-opportunity':opportunityView,
+    gear:gearView,
     dispatch,job:partTimeView,train:trainView,people,rest:restView,exam:examView,career,manual,profile,ending:showEnding,
     'new-run':newRun,'load-slots':()=>slots('load'),'save-slots':()=>slots('save',drawer),
     logs:()=>view('logs','勤務紀錄','<div class="list">'+logLines(120)+'</div>')
@@ -657,6 +660,10 @@ document.addEventListener('click',event=>{
     case 'city-visit':
       if (!tutorial&&available()&&currentOpportunity()?.kind==='visit'&&currentOpportunity().status==='open') queuePlayerMove('city-visit');
       return;
+    case 'gear-shop':case 'gear-owned':
+      gearTab=action==='gear-shop'?'shop':'owned';gearView();return;
+    case 'gear-buy':case 'gear-equip':case 'gear-remove':
+      queuePlayerMove(action,id);return;
     case 'start-exam':case 'exam-choice':case 'train':case 'social':case 'rest':
       queuePlayerMove(action,id);return;
     case 'skill':queuePlayerMove(action,Number($('skill-select').value));return;

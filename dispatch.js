@@ -42,14 +42,14 @@ function dutyChecks(id,partner,hasSupply) {
   const primary=[c[2]===2?7:0,skill,state.cert?21:7];
   return stats.map(([first,second],stage)=>{
     const id=primary[stage];
-    const aptitude=(state.stats[first]*2+state.stats[second])/3;
+    const aptitude=(effectiveStat(first)*2+effectiveStat(second))/3;
     const penalty=(state.energy<20?24:state.energy<40?8:0)+(stage===1&&!hasSupply?36:0);
     const support=partner?3+npcCert(partner)+(partner.skill===id?4:0):0;
     const gear=state.equipment&&state.role>=2?5:0;
-    const score=clamp(58+(aptitude-25)*.82+level(id)*4+support+gear-penalty-c[3]*10-c[4]*2+(c[9]??0),0,100);
+    const score=clamp(58+(aptitude-25)*.82+effectiveSkill(id)*4+support+gear-penalty-c[3]*10-c[4]*2+(c[9]??0),0,100);
     return {
-      stats:STATS[first]+' '+state.stats[first]+'／'+STATS[second]+' '+state.stats[second],
-      skill:SKILLS[id][0],level:level(id),skillId:id,score,missingSupply:stage===1&&!hasSupply,
+      stats:STATS[first]+' '+effectiveStat(first)+'／'+STATS[second]+' '+effectiveStat(second),
+      skill:SKILLS[id][0],level:effectiveSkill(id),skillId:id,score,missingSupply:stage===1&&!hasSupply,
       partner:partner?.name??''
     };
   });
