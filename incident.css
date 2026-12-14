@@ -3,7 +3,7 @@
 .field-head,.field-legend,.field-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .field-head h2{font-size:clamp(16px,3vw,23px);line-height:1.2;margin:3px 0 5px}
 .field-overline{color:#ffba79;font-size:12px;font-weight:800}
-.field-clock{white-space:nowrap;font-size:19px;color:#ffce9e;font-weight:800;font-variant-numeric:tabular-nums}
+.field-clock{white-space:nowrap;font-size:clamp(11px,1.8vw,17px);color:#ffce9e;font-weight:800;font-variant-numeric:tabular-nums}
 .field-legend{font-size:12px;margin:5px 0;color:#c4d8e5}
 .field-legend b{color:#8ff9df}
 .field-map{position:relative;isolation:isolate;aspect-ratio:5/3;max-height:min(54dvh,500px);min-height:180px;background:#263f4e center / 100% 100% no-repeat;overflow:hidden;border:1px solid #7a9aab;border-radius:7px;touch-action:none}
@@ -37,4 +37,29 @@
 .patient[data-guide="true"]::after{content:'▼';position:absolute;top:-20px;color:#ffdb8d;font-size:15px;text-shadow:0 0 8px #ff8a26;animation:field-guide .7s alternate infinite ease-in-out;pointer-events:none}
 @keyframes field-guide{to{transform:translateY(-5px)}}
 @media(prefers-reduced-motion:reduce){.patient[data-guide="true"]::after{animation:none}}
-@media(max-width:650px){#incident-screen{padding:8px}.field-map{min-height:155px;max-height:45dvh}.field-panel p{font-size:12px}.field-clock{font-size:16px}.field-joystick{width:56px;height:56px}}
+.field-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,.55fr);grid-template-rows:max-content 1fr;grid-template-areas:"map patient" "stick patient";align-items:start;gap:8px}
+.field-layout>.field-map{grid-area:map}
+.field-layout>.field-live{grid-area:patient;border:1px solid #466071;border-radius:8px;padding:8px;background:#172937;min-height:190px}
+.field-layout>.field-bottom{grid-area:stick;margin:0}
+.field-coach{margin:0 0 8px}
+.field-vitals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:6px 0}
+.field-vitals div{padding:4px 6px;background:#101e2b;border-radius:4px}
+.field-vitals dt,.field-complaint dt{color:#b4c9d7;font-size:11px}
+.field-vitals dd{margin:0;font-size:13px;font-weight:bold;color:#a2f4dd;font-variant-numeric:tabular-nums}
+.field-problems{display:flex;flex-wrap:wrap;gap:4px;padding:0;list-style:none;margin:5px 0}
+.field-problems li{background:#503734;border-radius:4px;padding:2px 5px;font-size:12px}
+.field-problems li[data-resolved="true"]{background:#21483e}
+.field-complaint{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center;margin:5px 0}
+.field-complaint dd{margin:0;min-height:1.3em;padding:2px 4px;background:#101e2b;font-size:12px}
+.field-response,#field-tip{font-weight:bold}
+@media(max-width:650px){
+  #incident-screen{padding:8px}
+  .field-layout{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"map map" "patient stick";gap:5px}
+  .field-map{min-height:140px;max-height:34dvh}
+  .field-panel p{font-size:12px}
+  .field-joystick{width:50px;height:50px}
+  .field-layout>.field-live{min-height:105px;max-height:36dvh;overflow:auto;padding:5px}
+  .field-vitals{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .field-vitals div{padding:3px}
+  .field-vitals dd{font-size:11px}
+}
