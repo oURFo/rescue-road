@@ -16,7 +16,7 @@
 .patient[data-tone="red"]{background:#ff827e}
 .patient[data-tone="yellow"]{background:#ffcd64}
 .patient[data-tone="green"]{background:#61dd9a}
-.patient[data-tone="unknown"]{background:#e0f3f025;border:2px solid #050505;color:white;text-shadow:0 1px 3px #000}
+.patient[data-tone="unknown"]{background:transparent;border:2px solid #050505;color:white;text-shadow:0 1px 3px #000}
 .patient[data-tone="black"]{background:#172335;color:white;border-color:#bfcbd2}
 .patient[data-tone="stable"]{background:#82d9f4}
 .patient[data-near="true"]{outline:2px solid white;outline-offset:2px;box-shadow:0 0 0 4px #174158aa}
@@ -32,4 +32,9 @@
 .field-joystick{width:64px;height:64px;display:grid;place-items:center;flex:none;border-radius:50%;border:2px solid #64828e;background:#203444;touch-action:none;user-select:none}
 .field-joystick span{pointer-events:none;width:28px;height:28px;border-radius:50%;background:#9ad3d1;transform:translate(var(--jx,0),var(--jy,0))}
 #field-message{color:#ffd5a7;font-size:13px}
+.field-coach{margin-top:8px;padding:7px 10px;border:1px solid #ffc574;border-radius:7px;background:#35291c;color:#ffecd0;font-size:clamp(12px,2.5vw,15px)}
+.patient[data-guide="true"],.field-actions[data-guide="true"] button{outline:2px solid #ffc574;outline-offset:2px;box-shadow:0 0 10px #ffb95e}
+.patient[data-guide="true"]::after{content:'▼';position:absolute;top:-20px;color:#ffdb8d;font-size:15px;text-shadow:0 0 8px #ff8a26;animation:field-guide .7s alternate infinite ease-in-out;pointer-events:none}
+@keyframes field-guide{to{transform:translateY(-5px)}}
+@media(prefers-reduced-motion:reduce){.patient[data-guide="true"]::after{animation:none}}
 @media(max-width:650px){#incident-screen{padding:8px}.field-map{min-height:155px;max-height:45dvh}.field-panel p{font-size:12px}.field-clock{font-size:16px}.field-joystick{width:56px;height:56px}}

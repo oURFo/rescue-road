@@ -36,7 +36,7 @@ function maybeIncident(action,args=[]) {
   state.incidentCount++;
   state.incidentNextWeek=state.week+3;
   state.incident={
-    template, status:'brief', role:'aid', resume:{action,args}, time:FIELD_TIME,elapsed:0, player:{x:50,y:89},
+    template, status:'brief', role:'aid', practice:first?1:0, resume:{action,args}, time:FIELD_TIME,elapsed:0, player:{x:50,y:89},
     patients:plan.spots.map(([x,y],i)=>({x,y,injury:(i+template)%FIELD_INJURIES.length,
       hp:[46,72,27,58,85,38,67,32,74,42][i],marked:null,done:false,dead:false,guard:0})),
     npcs:members.map((id,i)=>({id,x:35+i*12,y:87,target:null,work:0})),
@@ -69,7 +69,8 @@ function showIncident() {
     overlay.innerHTML=title+'<div class="field-map field-preview" style="background-image:url(\''+sceneUrl('scenes/'+plan.scene+'.webp')+'\')">'+
       '<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M8 55 L8 15 L20 7 L84 7 L93 19 L93 49 L80 55 Z"/></svg></div>'+
       '<div class="field-panel"><p>'+plan.desc+'</p><p>'+e.patients.length+' 名傷患 · '+(e.npcs.length+1)+' 名救護員（含你）</p>'+
-      '<p>可用 WASD、方向鍵或觸控搖桿移動。靠近方框後點擊傷患，或按 E。</p>'+
+      (e.practice?'<p>首次徵召將先在現場練習。完成教學後，傷患才會開始惡化，救援倒數也會同時啟動。</p>':
+        '<p>可用 WASD、方向鍵或觸控搖桿移動。靠近方框後點擊傷患，或按 E。</p>')+
       '<div class="field-actions">'+fieldButton('以急救人員進場','begin','aid')+
       (state.cert>=2?fieldButton('以檢傷員進場','begin','triage'):'')+'</div></div>';
   } else if (e.status==='report') {
@@ -82,7 +83,8 @@ function showIncident() {
     overlay.innerHTML=title+'<div class="field-legend"><b id="field-role"></b><span>□ 傷患　● 救護員</span><span id="field-count"></span></div>'+
       '<div class="field-map" id="field-map" aria-label="大量傷患現場圖" style="background-image:url(\''+sceneUrl('scenes/'+plan.scene+'.webp')+'\')">'+
       '<svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true"><path d="M8 55 L8 15 L20 7 L84 7 L93 19 L93 49 L80 55 Z"/><path class="field-route" d="M50 55 V37 L28 22 M50 37 L75 20"/></svg>'+
-      fieldNodes(e)+'</div><div class="field-bottom"><div class="field-joystick" aria-label="移動搖桿" role="img"><span></span></div>'+
+      fieldNodes(e)+'</div><div id="field-coach" class="field-coach" aria-live="polite" hidden></div>'+
+      '<div class="field-bottom"><div class="field-joystick" aria-label="移動搖桿" role="img"><span></span></div>'+
       '<div class="field-panel field-live"><p id="field-tip"></p><div class="field-actions" id="field-options"></div><p id="field-message" aria-live="polite"></p></div></div>';
     fieldLast=Date.now();
     clearInterval(fieldTimer);
@@ -93,7 +95,7 @@ function showIncident() {
 function updateField() {
   const e=state.incident;
   if (!e||e.status!=='live') return;
-  $('field-clock').textContent=Math.ceil(e.time)+' 秒';
+  $('field-clock').textContent=e.practice?'教學 · 計時暫停':Math.ceil(e.time)+' 秒';
   $('field-role').textContent=e.role==='triage'?'檢傷員':'現場急救員';
   $('field-count').textContent='穩定 '+e.patients.filter(p=>p.done).length+' · 死亡 '+e.deaths;
   const map=$('field-map');
@@ -104,6 +106,7 @@ function updateField() {
     const category=e.role==='triage'?p.marked:fieldSeverity(p);
     node.dataset.tone=p.done?'stable':category===null?'unknown':FIELD_COLORS[category];
     node.dataset.near=String(near===i);
+    node.dataset.guide=String(Boolean(e.practice&&e.practice<4&&i===6));
     node.setAttribute('aria-label','傷患 '+(i+1)+(p.dead?'，死亡':p.done?'，已穩定':''));
   });
   e.npcs.forEach((n,i)=>place('[data-npc="'+i+'"]',n));
@@ -127,9 +130,23 @@ function updateField() {
     choices=fieldButton('檢視傷患','inspect',near);
   }
   const options=$('field-options');
+  if (e.practice===4) choices=fieldButton('開始正式救援','deploy');
+  options.dataset.guide=String(Boolean(e.practice&&e.practice>=2));
   if (options.dataset.markup!==choices) {options.dataset.markup=choices;options.innerHTML=choices;}
+  const coach=$('field-coach');
+  coach.hidden=!e.practice;
+  const instruction=[
+    '',
+    '① 圓形「你」是玩家，方框是傷患。用 WASD、方向鍵或下方搖桿，往發光的 7 號傷患移動。',
+    '② 點擊發光的傷患或「檢視傷患」，也能按 E 查看目前狀態。',
+    e.role==='triage'?'③ 依提示選擇檢傷牌色。這位傷患無法自行移動，但仍有回應，試著選黃牌。':
+      '③ 依傷患狀態選擇技能。這位傷患需要協助脫離，看看哪個選項最符合。',
+    '練習完成。正式救援會開始倒數，傷患可能惡化或死亡。留意現場回報，並與車組分頭行動。'
+  ][e.practice]??'';
+  if (coach.textContent!==instruction) coach.textContent=instruction;
 }
 function nearestPatient(e) {
+  if (e.practice) return e.practice<4&&distance(e.patients[6],e.player)<=10.5?6:null;
   let chosen=null,best=10.5;
   e.patients.forEach((p,i)=>{
     if (p.done||e.role==='triage'&&p.marked!==null||e.role==='aid'&&p.dead) return;
@@ -155,7 +172,11 @@ function tickIncident() {
   const x=Number(Boolean(fieldInput.d||fieldInput.arrowright))-Number(Boolean(fieldInput.a||fieldInput.arrowleft))+fieldStick.x;
   const y=Number(Boolean(fieldInput.s||fieldInput.arrowdown))-Number(Boolean(fieldInput.w||fieldInput.arrowup))+fieldStick.y;
   const norm=Math.max(1,Math.hypot(x,y));
-  fieldStep(e.player,x/norm,y/norm,elapsed,28);
+  if (e.practice!==4) fieldStep(e.player,x/norm,y/norm,elapsed,28);
+  if (e.practice) {
+    if (e.practice===1&&nearestPatient(e)===6) {e.practice=2;save();}
+    updateField();return;
+  }
   const previousSecond=Math.floor(e.elapsed);
   e.elapsed+=elapsed;e.time=Math.max(0,FIELD_TIME-e.elapsed);
   e.npcs.forEach(n=>{
@@ -197,13 +218,28 @@ function tickIncident() {
 function attemptFieldAction(action,value) {
   const e=state.incident;
   if (!e||e.status!=='live') return;
+  if (action==='deploy'&&e.practice===4) {
+    e.practice=0;e.message='正式救援開始。';fieldPrompt=null;fieldLast=Date.now();save();updateField();return;
+  }
+  if (e.practice===4||e.practice&&action==='inspect'&&value!==6) return;
   if (action==='inspect') {
     const p=e.patients[value];
     if (!p||distance(e.player,p)>11) {e.message='請先移動到傷患旁。';updateField();return;}
-    fieldPrompt=value;updateField();return;
+    fieldPrompt=value;
+    if (e.practice===2) {e.practice=3;save();}
+    updateField();return;
   }
   const p=e.patients[fieldPrompt];
   if (!p||distance(e.player,p)>11||p.done) return;
+  if (e.practice===3) {
+    const injury=FIELD_INJURIES[p.injury];
+    if (e.role==='triage'&&action==='mark'&&FIELD_LABELS[value]) {
+      e.message=value===fieldSeverity(p)?'練習正確：黃牌會加入 NPC 的處理優先序。':'練習提示：這位傷患應標黃牌，NPC 會依牌色安排支援。';
+    } else if (e.role==='aid'&&action==='treat'&&injury.skills.includes(value)&&SKILLS[value][1]<=state.cert) {
+      e.message=value===injury.best?'練習正確：這項技能符合傷患狀態。':'練習提示：這位傷患適合用「'+SKILLS[injury.best][0]+'」。正式處置會依技能與能力判定。';
+    } else return;
+    e.practice=4;fieldPrompt=null;save();updateField();return;
+  }
   if (action==='mark'&&e.role==='triage'&&p.marked===null&&FIELD_LABELS[value]) {
     p.marked=value;
     if (value===fieldSeverity(p)) {e.correct++;e.message='檢傷正確，已通知車組依優先序處理。';}
