@@ -268,7 +268,7 @@ function updateField() {
       '<p class="field-assigned">沿地圖移動到救護車後送點。</p>';
     choices+=fieldButton('放下擔架','drop');
   } else if (p) {
-    if (!p.dead&&!p.asked&&e.practice!==4) choices=fieldButton('詢問主訴 · 2 秒','ask',index);
+    if (!p.dead&&!p.asked&&!fieldCarrier(e,index)&&e.practice!==4) choices=fieldButton('詢問主訴 · 2 秒','ask',index);
     if (!e.practice&&fieldCanLift(e,index)) choices+=fieldButton('搬運傷患 · 2 秒準備','lift',index);
     if (canObserve&&code!==undefined) choices+='<section class="field-selection">'+fieldTreatmentMenu(e,p,index,code)+'</section>';
   }
